@@ -8,24 +8,24 @@ on:
 jobs:
   build:
     uses: GEWIS/actions/.github/workflows/docker-branch-release.yml@4ea6ab6760d180c2262078cf557e516d01f2f4c0
+    permissions:
+      contents: read
+      packages: write
     with:
       projects: '["parelpracht-client", "parelpracht-server"]'
-      docker-registry: 'abc.docker-registry.gewis.nl'
       docker-paths: '["crm/parelpracht/client", "crm/parelpracht/server"]'
-      github-registry: 'false'
+      github-registry: 'true'
       build-args: |
         APP_VERSION=develop
         GIT_COMMIT_HASH=${{ github.sha }}
         GIT_COMMIT_DATE=${{ github.event.head_commit.timestamp }}
-    secrets:
-      REGISTRY_USERNAME: ${{ secrets.SVC_GH_PARELPRACHT_USERNAME }}
-      REGISTRY_PASSWORD: ${{ secrets.SVC_GH_PARELPRACHT_PWD }}
 
   pin:
     needs: build
     runs-on: ubuntu-latest
-    env:
-      REGISTRY: abc.docker-registry.gewis.nl
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Checkout gitops
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
@@ -40,12 +40,13 @@ jobs:
 
       - name: Pin staging images to the new :develop digests
         env:
-          REGISTRY_USERNAME: ${{ secrets.SVC_GH_PARELPRACHT_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.SVC_GH_PARELPRACHT_PWD }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "${REGISTRY_PASSWORD}" | docker login "${REGISTRY}" -u "${REGISTRY_USERNAME}" --password-stdin
+          echo "${GITHUB_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          # GHCR path is ghcr.io/<lowercased owner>/<docker-path without team segment>
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
           for app in client server; do
-            ref="${REGISTRY}/crm/parelpracht/${app}"
+            ref="${registry}/parelpracht/${app}"
             digest="$(docker buildx imagetools inspect "${ref}:develop" --format '{{.Manifest.Digest}}')"
             (cd deploy/staging && kustomize edit set image "${ref}@${digest}")
           done

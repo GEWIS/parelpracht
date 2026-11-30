@@ -13,26 +13,24 @@ jobs:
     uses: GEWIS/actions/.github/workflows/docker-release.yml@4ea6ab6760d180c2262078cf557e516d01f2f4c0
     needs: versioning
     if: ${{ needs.versioning.outputs.next-version != '' }}
+    permissions:
+      contents: read
+      packages: write
     with:
       projects: '["parelpracht-client", "parelpracht-server"]'
       version: ${{ needs.versioning.outputs.next-version }}
-      docker-registry: 'abc.docker-registry.gewis.nl'
       docker-paths: '["crm/parelpracht/client", "crm/parelpracht/server"]'
-      github-registry: 'false'
+      github-registry: 'true'
       build-args: |
         APP_VERSION=${{ needs.versioning.outputs.next-version }}
         GIT_COMMIT_HASH=${{ github.sha }}
         GIT_COMMIT_DATE=${{ github.event.head_commit.timestamp }}
-    secrets:
-      REGISTRY_USERNAME: ${{ secrets.SVC_GH_PARELPRACHT_USERNAME }}
-      REGISTRY_PASSWORD: ${{ secrets.SVC_GH_PARELPRACHT_PWD }}
 
   pin:
     needs: [versioning, release]
     if: ${{ needs.versioning.outputs.next-version != '' }}
     runs-on: ubuntu-latest
     env:
-      REGISTRY: abc.docker-registry.gewis.nl
       VERSION: ${{ needs.versioning.outputs.next-version }}
     steps:
       - name: Checkout gitops
@@ -48,8 +46,10 @@ jobs:
 
       - name: Pin production images to the released version
         run: |
+          # GHCR path is ghcr.io/<lowercased owner>/<docker-path without team segment>
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
           for app in client server; do
-            (cd deploy/production && kustomize edit set image "${REGISTRY}/crm/parelpracht/${app}:${VERSION}")
+            (cd deploy/production && kustomize edit set image "${registry}/parelpracht/${app}:${VERSION}")
           done
 
       - name: Commit the pin
