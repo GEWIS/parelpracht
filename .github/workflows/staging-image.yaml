@@ -8,18 +8,17 @@ on:
 jobs:
   build:
     uses: GEWIS/actions/.github/workflows/docker-branch-release.yml@4ea6ab6760d180c2262078cf557e516d01f2f4c0
+    permissions:
+      contents: read
+      packages: write
     with:
       projects: '["parelpracht-client", "parelpracht-server"]'
-      docker-registry: 'abc.docker-registry.gewis.nl'
       docker-paths: '["crm/parelpracht/client", "crm/parelpracht/server"]'
-      github-registry: 'false'
+      github-registry: 'true'
       build-args: |
         APP_VERSION=develop
         GIT_COMMIT_HASH=${{ github.sha }}
         GIT_COMMIT_DATE=${{ github.event.head_commit.timestamp }}
-    secrets:
-      REGISTRY_USERNAME: ${{ secrets.SVC_GH_PARELPRACHT_USERNAME }}
-      REGISTRY_PASSWORD: ${{ secrets.SVC_GH_PARELPRACHT_PWD }}
 
   deploy:
     needs: build
@@ -27,11 +26,9 @@ jobs:
     uses: GEWIS/actions/.github/workflows/deployment-update.yml@v1
     with:
       overlay: 'parelpracht/overlays/test'
-      images: '["abc.docker-registry.gewis.nl/crm/parelpracht/client", "abc.docker-registry.gewis.nl/crm/parelpracht/server"]'
+      images: '["ghcr.io/gewis/parelpracht/client", "ghcr.io/gewis/parelpracht/server"]'
       tag: 'develop'
       pin-digest: 'true'
     secrets:
       APP_CLIENT_ID: ${{ secrets.ABC_DEPLOYMENTS_APP_CLIENT_ID }}
       APP_PRIVATE_KEY: ${{ secrets.ABC_DEPLOYMENTS_APP_PRIVATE_KEY }}
-      REGISTRY_USERNAME: ${{ secrets.SVC_GH_PARELPRACHT_USERNAME }}
-      REGISTRY_PASSWORD: ${{ secrets.SVC_GH_PARELPRACHT_PWD }}
