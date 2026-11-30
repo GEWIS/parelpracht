@@ -4,7 +4,7 @@ services:
     build:
       context: ./parelpracht-client
       dockerfile: Dockerfile
-    image: parelpracht.docker-registry.gewis.nl/parelpracht-client:latest
+    image: ghcr.io/gewis/parelpracht/client:latest
     restart: 'unless-stopped'
     ports:
       - '9639:80'
@@ -16,7 +16,7 @@ services:
       - backgrounds:/usr/src/app/data/backgrounds
   backend:
     build: ./parelpracht-server
-    image: parelpracht.docker-registry.gewis.nl/parelpracht-server:latest
+    image: ghcr.io/gewis/parelpracht/server:latest
     restart: 'unless-stopped'
     networks:
       - parelpracht
