@@ -3,7 +3,7 @@ import { body } from 'express-validator';
 import { Company } from '../entity/Company';
 import { Invoice } from '../entity/Invoice';
 import { Contact } from '../entity/Contact';
-import { ApiError, HTTPStatus, WrappedApiError } from '../helpers/error';
+import { WrappedApiError } from '../helpers/error';
 import CompanyService, {
   CompanyListResponse,
   CompanyParams,
@@ -23,7 +23,6 @@ import FileHelper from '../helpers/fileHelper';
 import BaseFile from '../entity/file/BaseFile';
 import { CompanyFile } from '../entity/file/CompanyFile';
 import StatisticsService, { ContractedProductsAnalysis } from '../services/StatisticsService';
-import { Roles } from '../entity/enums/Roles';
 import type { ExpressRequest } from '../types';
 import { ListParams } from './ListParams';
 import { Body, Tags, Controller, Post, Route, Put, Get, Security, Response, Delete, Request } from 'tsoa';
@@ -204,14 +203,6 @@ export class CompanyController extends Controller {
   @Security('local', ['GENERAL', 'ADMIN'])
   @Response<WrappedApiError>(401)
   public async uploadCompanyFile(id: number, @Request() req: ExpressRequest): Promise<CompanyFile> {
-    const actor = req.user as User;
-    if (req.body.createdAt !== undefined && !actor.hasRole(Roles.ADMIN)) {
-      throw new ApiError(
-        HTTPStatus.Unauthorized,
-        "You don't have permission to do this. Only admins can set createdAt.",
-      );
-    }
-
     return (await new FileService(CompanyFile, { actor: req.user as User }).uploadFile(req, id)) as CompanyFile;
   }
 

@@ -1,5 +1,6 @@
+import fs from 'fs';
 import { describe, it, expect } from 'vitest';
-import { loginAs, anonAgent } from './agent';
+import { loginAs, anonAgent, type AuthedAgent } from './agent';
 import { createUser } from './factories/user';
 import { Roles } from '../src/entity/enums/Roles';
 import { ContractStatus } from '../src/entity/enums/ContractStatus';
@@ -414,5 +415,43 @@ describe('Contract: PDF file generation (POST /contract/{id}/file/generate)', ()
     const { agent } = await loginAs([Roles.GENERAL]);
 
     await agent.post(`/api/contract/${contract.id}/file/generate`).send({ language: 'KLINGON' }).expect(400);
+  });
+});
+
+describe('Contract: file upload (POST /contract/{id}/file/upload)', () => {
+  const upload = (agent: AuthedAgent['agent'], contractId: number, createdAt?: string) => {
+    const req = agent
+      .post(`/api/contract/${contractId}/file/upload`)
+      .field('name', 'Signed contract')
+      .attach('file', Buffer.from('%PDF-1.4 test'), { filename: 'signed.pdf', contentType: 'application/pdf' });
+    return createdAt === undefined ? req : req.field('createdAt', createdAt);
+  };
+
+  it('stores a file uploaded by a GENERAL user', async () => {
+    const { contract } = await createContract();
+    const { agent } = await loginAs([Roles.GENERAL]);
+
+    const res = await upload(agent, contract.id).expect(200);
+    fs.rmSync(res.body.location, { force: true });
+
+    expect(res.body.name).toBe('Signed contract');
+    expect(res.body.downloadName).toBe('signed.pdf');
+  });
+
+  it('forbids a non-admin from setting createdAt (401)', async () => {
+    const { contract } = await createContract();
+    const { agent } = await loginAs([Roles.GENERAL]);
+
+    await upload(agent, contract.id, '2020-01-01T00:00:00.000Z').expect(401);
+  });
+
+  it('lets an admin set createdAt', async () => {
+    const { contract } = await createContract();
+    const { agent } = await loginAs([Roles.ADMIN]);
+
+    const res = await upload(agent, contract.id, '2020-01-01T00:00:00.000Z').expect(200);
+    fs.rmSync(res.body.location, { force: true });
+
+    expect(new Date(res.body.createdAt).toISOString()).toBe('2020-01-01T00:00:00.000Z');
   });
 });
