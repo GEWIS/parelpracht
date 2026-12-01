@@ -40,7 +40,7 @@ interface Props {
   setTake: (take: number) => void;
   prevPage: () => void;
   nextPage: () => void;
-  hasRole: (role: Roles) => boolean;
+  onlyShowSent: boolean;
 }
 
 function InvoicesTable({
@@ -59,16 +59,15 @@ function InvoicesTable({
   prevPage,
   nextPage,
   setTake,
-  hasRole,
+  onlyShowSent,
 }: Props) {
   const { t } = useTranslation();
 
   useEffect(() => {
     setSort('id', 'DESC');
-    if ([Roles.FINANCIAL].some(hasRole) && ![Roles.ADMIN].some(hasRole))
-      setTableFilter({ column: 'activityStatus', values: ['SENT'] });
+    if (onlyShowSent) setTableFilter({ column: 'activityStatus', values: ['SENT'] });
     fetchInvoices();
-  }, [fetchInvoices, hasRole, setSort, setTableFilter]);
+  }, [fetchInvoices, onlyShowSent, setSort, setTableFilter]);
 
   const table = (
     <>
@@ -163,7 +162,7 @@ const mapStateToProps = (state: RootState) => {
     invoices: invoiceTable.data,
     column: invoiceTable.sortColumn,
     direction: invoiceTable.sortDirection === 'ASC' ? 'ascending' : ('descending' as 'ascending' | 'descending'),
-    hasRole: (role: Roles): boolean => authedUserHasRole(state, role),
+    onlyShowSent: authedUserHasRole(state, Roles.FINANCIAL) && !authedUserHasRole(state, Roles.ADMIN),
   };
 };
 
