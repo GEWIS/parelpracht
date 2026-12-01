@@ -4,7 +4,7 @@ import { Contract } from '../entity/Contract';
 import ContractService, { ContractListResponse, ContractParams } from '../services/ContractService';
 import ProductInstanceService, { ProductInstanceParams } from '../services/ProductInstanceService';
 import { ProductInstance } from '../entity/ProductInstance';
-import { ApiError, HTTPStatus, WrappedApiError } from '../helpers/error';
+import { WrappedApiError } from '../helpers/error';
 import ActivityService, {
   ActivityParams,
   ContractStatusParams,
@@ -28,7 +28,6 @@ import { ContractStatus } from '../entity/enums/ContractStatus';
 import { Language } from '../entity/enums/Language';
 import { RecentContract } from '../helpers/rawQueries';
 import { ContractSummary } from '../entity/Summaries';
-import { Roles } from '../entity/enums/Roles';
 import type { ExpressRequest } from '../types';
 import { ListParams } from './ListParams';
 import { Body, Controller, Delete, Get, Post, Put, Request, Response, Route, Security, Tags } from 'tsoa';
@@ -354,14 +353,6 @@ export class ContractController extends Controller {
   @Security('local', ['GENERAL', 'ADMIN'])
   @Response<WrappedApiError>(401)
   public async uploadContractFile(id: number, @Request() req: ExpressRequest): Promise<ContractFile> {
-    const actor = req.user as User;
-    if (req.body.createdAt !== undefined && !actor.hasRole(Roles.ADMIN)) {
-      throw new ApiError(
-        HTTPStatus.Unauthorized,
-        "You don't have permission to do this. Only admins can set createdAt.",
-      );
-    }
-
     return (await new FileService(ContractFile, { actor: req.user as User }).uploadFile(req, id)) as ContractFile;
   }
 

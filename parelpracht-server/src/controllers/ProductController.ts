@@ -8,7 +8,7 @@ import ProductService, {
   ProductSummary,
 } from '../services/ProductService';
 import { validate, validateActivityParams, validateCommentParams, validateFileParams } from '../helpers/validation';
-import { ApiError, HTTPStatus, WrappedApiError } from '../helpers/error';
+import { WrappedApiError } from '../helpers/error';
 import ActivityService, { ActivityParams, FullActivityParams } from '../services/ActivityService';
 import BaseActivity from '../entity/activity/BaseActivity';
 import { ProductActivity } from '../entity/activity/ProductActivity';
@@ -23,7 +23,6 @@ import StatisticsService, { DashboardProductInstanceStats } from '../services/St
 import ProductInstanceService, { ProductInstanceListResponse } from '../services/ProductInstanceService';
 import { AnalysisResultByYear } from '../helpers/rawQueries';
 import { ProductPricing } from '../entity/ProductPricing';
-import { Roles } from '../entity/enums/Roles';
 import type { ExpressRequest } from '../types';
 import { ListParams, PaginationParams } from './ListParams';
 import { Body, Controller, Post, Route, Put, Tags, Get, Request, Response, Security, Delete } from 'tsoa';
@@ -210,14 +209,6 @@ export class ProductController extends Controller {
   @Security('local', ['GENERAL', 'ADMIN'])
   @Response<WrappedApiError>(401)
   public async uploadProductFile(id: number, @Request() req: ExpressRequest): Promise<ProductFile> {
-    const actor = req.user as User;
-    if (req.body.createdAt !== undefined && !actor.hasRole(Roles.ADMIN)) {
-      throw new ApiError(
-        HTTPStatus.Unauthorized,
-        "You don't have permission to do this. Only admins can set createdAt.",
-      );
-    }
-
     return (await new FileService(ProductFile, { actor: req.user }).uploadFile(req, id)) as ProductFile;
   }
 

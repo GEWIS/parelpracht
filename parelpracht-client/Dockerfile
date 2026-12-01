@@ -4,6 +4,7 @@ WORKDIR /app
 ENV PATH=/app/node_modules/.bin:$PATH
 COPY package.json ./
 COPY yarn.lock ./
+COPY .yarnrc.yml ./
 RUN corepack enable
 RUN yarn install --immutable
 

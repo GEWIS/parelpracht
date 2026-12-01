@@ -30,6 +30,7 @@ import { User } from '../entity/User';
 import { validateFileParams } from '../helpers/validation';
 import { CompanyFile } from '../entity/file/CompanyFile';
 import { Language } from '../entity/enums/Language';
+import { Roles } from '../entity/enums/Roles';
 import AppDataSource from '../database';
 import CompanyService from './CompanyService';
 import ContactService from './ContactService';
@@ -217,6 +218,13 @@ export default class FileService {
 
   async uploadFile(request: ExpressRequest, entityId: number) {
     await FileService.handleFile(request);
+    // Only parsed by multer above; checking before that never saw the form fields
+    if (request.body?.createdAt !== undefined && !this.actor?.hasRole(Roles.ADMIN)) {
+      throw new ApiError(
+        HTTPStatus.Unauthorized,
+        "You don't have permission to do this. Only admins can set createdAt.",
+      );
+    }
     await validateFileParams(request);
     const params = {
       name: request.body.name,
