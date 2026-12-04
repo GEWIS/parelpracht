@@ -7,14 +7,13 @@ on:
 
 jobs:
   build:
-    uses: GEWIS/actions/.github/workflows/docker-branch-release.yml@4ea6ab6760d180c2262078cf557e516d01f2f4c0
+    uses: GEWIS/actions/.github/workflows/docker-release-trusted.yml@v1
     permissions:
       contents: read
-      packages: write
+      id-token: write
     with:
       projects: '["parelpracht-client", "parelpracht-server"]'
       docker-paths: '["crm/parelpracht/client", "crm/parelpracht/server"]'
-      github-registry: 'true'
       build-args: |
         APP_VERSION=develop
         GIT_COMMIT_HASH=${{ github.sha }}
@@ -26,9 +25,9 @@ jobs:
     uses: GEWIS/actions/.github/workflows/deployment-update.yml@v1
     with:
       overlay: 'parelpracht/overlays/test'
-      images: '["ghcr.io/gewis/parelpracht/client", "ghcr.io/gewis/parelpracht/server"]'
+      images: '["registry.net.gewis.nl/parelpracht/client", "registry.net.gewis.nl/parelpracht/server"]'
       tag: 'develop'
-      pin-digest: 'true'
+      digests: ${{ needs.build.outputs.digests }}
     secrets:
       APP_CLIENT_ID: ${{ secrets.ABC_DEPLOYMENTS_APP_CLIENT_ID }}
       APP_PRIVATE_KEY: ${{ secrets.ABC_DEPLOYMENTS_APP_PRIVATE_KEY }}
