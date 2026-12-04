@@ -32,6 +32,8 @@ export const ldapEnabled = () =>
   isDefined(process.env.LDAP_SEARCHBASE) &&
   isDefined(process.env.LDAP_SEARCHFILTER);
 
+export const LDAP_TIMEOUT_MS = 10000;
+
 export const LDAPStrategy = new Strategy({
   server: {
     url: process.env.LDAP_URL || '',
@@ -39,6 +41,8 @@ export const LDAPStrategy = new Strategy({
     bindCredentials: process.env.LDAP_BINDCREDENTIALS || '',
     searchBase: process.env.LDAP_SEARCHBASE || '',
     searchFilter: process.env.LDAP_SEARCHFILTER || '',
+    connectTimeout: LDAP_TIMEOUT_MS,
+    timeout: LDAP_TIMEOUT_MS,
   },
 });
 
