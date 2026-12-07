@@ -4,7 +4,7 @@ This is the back-end of ParelPracht. The front-end can be found [here](../parelp
 
 ## Installation
 
-1. Clone the repository with `git clone git@github.com:GEWIS/parelpracht-server`
+1. Clone the repository and `cd parelpracht-server`.
 2. Install the dependencies with `yarn install`.
 3. Copy `.env.example` to `.env` and add the remaining environment variables.
 4. Start the application with `yarn run dev`
