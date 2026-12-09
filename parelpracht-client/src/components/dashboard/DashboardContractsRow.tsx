@@ -2,7 +2,6 @@ import { Component } from 'react';
 import { connect } from 'react-redux';
 import { Button, Header, Icon, Segment, Image, Table } from 'semantic-ui-react';
 import { withTranslation, WithTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import { RecentContract } from '../../clients/server.generated';
 import { RootState } from '../../stores/store';
 import { formatActivityDate } from '../../helpers/activity';
@@ -41,8 +40,7 @@ class DashboardContractsRow extends Component<Props> {
         horizontal
         style={{ margin: 0, marginTop: '0.2em' }}
         onClick={() => {
-          const history = useNavigate();
-          history(`./contract/${contract.id}`);
+          this.props.router.navigate(`./contract/${contract.id}`);
         }}
       >
         <Segment as={Button} textAlign="left" style={{ paddingLeft: '10px', paddingTop: '5px', paddingBottom: '5px' }}>
