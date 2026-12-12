@@ -30,8 +30,8 @@ class PricingRow extends Component<Props, State> {
     if (!editing) {
       return (
         <Table.Row>
-          {pricing.map((p) =>
-            header ? <Table.HeaderCell key={p}>{p}</Table.HeaderCell> : <Table.Cell key={p}>{p}</Table.Cell>,
+          {pricing.map((p, i) =>
+            header ? <Table.HeaderCell key={i}>{p}</Table.HeaderCell> : <Table.Cell key={i}>{p}</Table.Cell>,
           )}
         </Table.Row>
       );
@@ -42,7 +42,7 @@ class PricingRow extends Component<Props, State> {
         {pricing.map((p, i) => {
           if (header) {
             return (
-              <Table.HeaderCell key={p}>
+              <Table.HeaderCell key={i}>
                 <Input
                   fluid
                   onChange={(e) => updateField(row, i, e.target.value)}
@@ -53,7 +53,7 @@ class PricingRow extends Component<Props, State> {
             );
           }
           return (
-            <Table.Cell key={p}>
+            <Table.Cell key={i}>
               <Input
                 fluid
                 onChange={(e) => updateField(row, i, e.target.value)}
