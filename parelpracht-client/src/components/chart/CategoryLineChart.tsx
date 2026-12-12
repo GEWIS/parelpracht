@@ -69,7 +69,7 @@ class CategoryLineChart extends Component<Props, State> {
     data.forEach((c, i) => {
       result.datasets.push({
         label: getCatName(c.categoryId),
-        data: c[valueArray],
+        data: c[valueArray].slice(0, labels.length),
         fill: false,
         backgroundColor: randomColorSet(i),
         borderColor: randomColorSet(i),
@@ -104,7 +104,7 @@ class CategoryLineChart extends Component<Props, State> {
           },
           plugins: {
             legend: {
-              display: false,
+              position: 'bottom',
             },
             tooltip: {
               callbacks: {
@@ -133,7 +133,7 @@ class CategoryLineChart extends Component<Props, State> {
           },
           plugins: {
             legend: {
-              display: false,
+              position: 'bottom',
             },
             tooltip: {
               callbacks: {

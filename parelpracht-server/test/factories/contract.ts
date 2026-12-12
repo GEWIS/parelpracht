@@ -81,6 +81,7 @@ export async function addContractStatus(
   contractId: number,
   createdById: number,
   subType: ContractStatus = ContractStatus.CREATED,
+  createdAt?: Date,
 ): Promise<ContractActivity> {
   const ds = await getDataSource();
   const repo = ds.getRepository(ContractActivity);
@@ -93,6 +94,7 @@ export async function addContractStatus(
       descriptionDutch: '',
       contractId,
       createdById,
+      createdAt,
     }),
   );
 }

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { loginAs, anonAgent } from './agent';
+import { addContractStatus, addProductInstance, createContract } from './factories/contract';
 import { createProductCategory, createProduct } from './factories/product';
+import { ContractStatus } from '../src/entity/enums/ContractStatus';
 import { Roles } from '../src/entity/enums/Roles';
 
 describe('ProductCategory API', () => {
@@ -63,6 +65,60 @@ describe('ProductCategory API', () => {
     it('returns 404 for an unknown category', async () => {
       const { agent } = await loginAs();
       await agent.get('/api/category/999999').expect(404);
+    });
+  });
+
+  describe('GET /api/category/stats/contracted/{year}', () => {
+    it('counts finished contracts in the month they were confirmed and leaves out cancelled ones', async () => {
+      const { CONFIRMED, FINISHED, CANCELLED } = ContractStatus;
+      const { id: productId, categoryId } = await createProduct();
+      const contracts: [ContractStatus, Date][][] = [
+        [[CONFIRMED, new Date(2023, 7, 15)]],
+        [
+          [CONFIRMED, new Date(2023, 9, 15)],
+          [FINISHED, new Date(2024, 0, 15)],
+        ],
+        [
+          [CONFIRMED, new Date(2023, 2, 15)],
+          [FINISHED, new Date(2023, 8, 15)],
+        ],
+        [
+          [CONFIRMED, new Date(2023, 7, 15)],
+          [CANCELLED, new Date(2023, 8, 15)],
+        ],
+      ];
+      for (const statuses of contracts) {
+        const { contract, user } = await createContract();
+        await addProductInstance(contract.id, { productId, basePrice: 100 });
+        for (const [status, date] of statuses) await addContractStatus(contract.id, user.id, status, date);
+      }
+      const { agent } = await loginAs();
+
+      const res2023 = await agent.get('/api/category/stats/contracted/2023').expect(200);
+      const res2024 = await agent.get('/api/category/stats/contracted/2024').expect(200);
+
+      expect(res2023.body.categories).toEqual([
+        {
+          categoryId,
+          amount: [0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 100, 100, 100],
+          nrOfProducts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+        },
+      ]);
+      expect(res2024.body.categories).toEqual([
+        {
+          categoryId,
+          amount: [0, 0, 100, 100, 200, 200, 200, 200, 200, 200, 200, 200, 200],
+          nrOfProducts: [0, 0, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+        },
+      ]);
+    });
+
+    it('returns no categories for a year without contracted products', async () => {
+      const { agent } = await loginAs();
+
+      const res = await agent.get('/api/category/stats/contracted/2020').expect(200);
+
+      expect(res.body.categories).toEqual([]);
     });
   });
 

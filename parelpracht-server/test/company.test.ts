@@ -16,6 +16,7 @@ import { CompanyStatus } from '../src/entity/enums/CompanyStatus';
 import { ContractStatus } from '../src/entity/enums/ContractStatus';
 import { ProductInstanceStatus } from '../src/entity/enums/ProductActivityStatus';
 import type { ListOrFilter } from '../src/controllers/ListParams';
+import { dateToFinancialYear } from '../src/helpers/timestamp';
 import type { CompanyParams } from '../src/services/CompanyService';
 
 function companyPayload(overrides: Partial<CompanyParams> = {}): CompanyParams {
@@ -437,6 +438,70 @@ describe('CompanyController', () => {
 
       expect(res.body.email).toBe('info@testcompany.nl');
       expect(res.body.vatNumber).toBe('NL123456789B01');
+    });
+  });
+
+  describe('GET /api/company/{id}/statistics', () => {
+    it('returns one entry per category with the contracted products in their financial year', async () => {
+      const company = await createCompany();
+      const [events, online] = [await createProduct(), await createProduct()];
+      const currentYear = dateToFinancialYear(new Date());
+
+      const confirm = async (products: Partial<ProductInstance>[], createdAt: Date) => {
+        const { contract, user } = await createContract({ company });
+        for (const product of products) await addProductInstance(contract.id, product);
+        await addContractStatus(contract.id, user.id, ContractStatus.CONFIRMED, createdAt);
+      };
+      const eventsProduct = { productId: events.id, basePrice: 50000, discount: 10000 };
+      const onlineProduct = { productId: online.id, basePrice: 20000 };
+      await confirm([eventsProduct], new Date(currentYear - 12, 2, 15));
+      await confirm([eventsProduct, onlineProduct], new Date(currentYear - 10, 2, 15));
+      await confirm([onlineProduct], new Date(currentYear - 3, 5, 15));
+      await confirm([eventsProduct, onlineProduct], new Date(currentYear - 3, 6, 15));
+      await confirm([eventsProduct], new Date(currentYear, 2, 15));
+      await confirm([eventsProduct], new Date(currentYear - 1, 7, 15));
+
+      const { agent } = await loginAs();
+      const res = await agent.get(`/api/company/${company.id}/statistics`).expect(200);
+
+      expect(res.body.labels).toEqual(Array.from({ length: 11 }, (_, i) => (currentYear - 10 + i).toString()));
+      expect(res.body.categories).toEqual([
+        {
+          categoryId: events.categoryId,
+          amount: [40000, 0, 0, 0, 0, 0, 0, 0, 40000, 0, 80000],
+          nrOfProducts: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2],
+        },
+        {
+          categoryId: online.categoryId,
+          amount: [20000, 0, 0, 0, 0, 0, 0, 20000, 20000, 0, 0],
+          nrOfProducts: [1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0],
+        },
+      ]);
+    });
+
+    it('counts finished contracts in the year they were confirmed and leaves out cancelled ones', async () => {
+      const { CONFIRMED, FINISHED, CANCELLED } = ContractStatus;
+      const company = await createCompany();
+      const { id: productId, categoryId } = await createProduct();
+      const currentYear = dateToFinancialYear(new Date());
+
+      for (const endStatus of [FINISHED, CANCELLED]) {
+        const { contract, user } = await createContract({ company });
+        await addProductInstance(contract.id, { productId, basePrice: 50000 });
+        await addContractStatus(contract.id, user.id, CONFIRMED, new Date(currentYear - 2, 2, 15));
+        await addContractStatus(contract.id, user.id, endStatus, new Date(currentYear - 1, 2, 15));
+      }
+
+      const { agent } = await loginAs();
+      const res = await agent.get(`/api/company/${company.id}/statistics`).expect(200);
+
+      expect(res.body.categories).toEqual([
+        {
+          categoryId,
+          amount: [0, 0, 0, 0, 0, 0, 0, 0, 50000, 0, 0],
+          nrOfProducts: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+        },
+      ]);
     });
   });
 
