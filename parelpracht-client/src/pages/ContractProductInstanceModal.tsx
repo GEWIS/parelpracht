@@ -21,6 +21,7 @@ import {
 } from '../stores/productinstance/actionCreator';
 import { getProductName } from '../stores/product/selectors';
 import { TitleContext } from '../components/TitleContext';
+import { closeModal } from '../helpers/navigation';
 import { withRouter, WithRouter } from '../WithRouter';
 
 interface SelfProps extends WithRouter {
@@ -57,7 +58,7 @@ class ContractProductInstanceModal extends Component<Props> {
     const { params, navigate } = this.props.router;
     if (!params.contractId) return;
     this.props.fetchContract(parseInt(params.contractId, 10));
-    navigate(-1);
+    closeModal(navigate, `/contract/${params.contractId}`);
   };
 
   saveProductInstance = (productInstance: ProductInstanceParams) => {

@@ -485,6 +485,14 @@
       "title": "Forgot Password"
     },
     "insights": {
+      "filters": {
+        "allCategories": "All categories",
+        "confirmedDate": "Confirmed between",
+        "hide": "Hide filters",
+        "invoiceDate": "Invoiced between",
+        "periodPlaceholder": "Select a period",
+        "show": "Show filters"
+      },
       "header": "Insights",
       "notInvoiced": "Not invoiced",
       "nrOfProducts": "Number of products",

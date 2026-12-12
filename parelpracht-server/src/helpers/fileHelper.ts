@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import path from 'path';
 import { Readable } from 'stream';
 import mime from 'mime';
 import BaseFile from '../entity/file/BaseFile';
@@ -26,10 +25,22 @@ export default class FileHelper {
     controller.setStatus(200);
     controller.setHeader('Content-Type', mime.getType(file.location)!);
     controller.setHeader('Content-Length', stat.size.toString());
-    controller.setHeader('Content-Disposition', `attachment; filename="${path.basename(file.location)}"`);
-    controller.setHeader('Content-Disposition', `attachment; filename="${file.downloadName}"`);
+    controller.setHeader('Content-Disposition', FileHelper.attachmentHeader(file.downloadName));
 
     return fs.createReadStream(file.location);
+  }
+
+  /**
+   * Build a Content-Disposition header value for the given filename, encoded according to RFC 6266
+   * @param fileName Name the downloaded file should get
+   */
+  private static attachmentHeader(fileName: string): string {
+    const asciiName = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
+    const encodedName = encodeURIComponent(fileName).replace(
+      /['()*]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+    return `attachment; filename="${asciiName}"; filename*=UTF-8''${encodedName}`;
   }
 
   /**

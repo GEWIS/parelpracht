@@ -11,6 +11,7 @@ import {
   fetchTable,
   nextPageTable,
   prevPageTable,
+  searchTable,
   setFilterTable,
   setSortTable,
   setTakeTable,
@@ -42,9 +43,10 @@ interface Props extends WithTranslation, WithRouter {
 
   fetchCompanies: () => void;
   setTableFilter: (filter: {
-    column: 'status' | 'status2' | 'invoiced';
+    column: 'status' | 'status2' | 'invoiced' | 'categoryId' | 'confirmedDate' | 'invoiceDate';
     values: (ContractStatus | ProductInstanceStatus | number | undefined)[];
   }) => void;
+  clearSearch: () => void;
   changeSort: (column: string) => void;
   setSort: (column: string, direction: 'ASC' | 'DESC') => void;
   setTake: (take: number) => void;
@@ -77,11 +79,15 @@ class MegaTable extends Component<Props, State> {
   }
 
   componentDidMount() {
-    const { setSort, setTableFilter, fetchCompanies } = this.props;
+    const { setSort, setTableFilter, clearSearch, fetchCompanies } = this.props;
+    clearSearch();
     setSort('companyName', 'ASC');
     setTableFilter({ column: 'status', values: [] });
     setTableFilter({ column: 'status2', values: [] });
     setTableFilter({ column: 'invoiced', values: [] });
+    setTableFilter({ column: 'categoryId', values: [] });
+    setTableFilter({ column: 'confirmedDate', values: [] });
+    setTableFilter({ column: 'invoiceDate', values: [] });
 
     if (!this.state.year) {
       this.setState({ year: dateToFinancialYear(new Date()) });
@@ -234,11 +240,12 @@ const mapStateToProps = (state: RootState) => {
 const mapDispatchToProps = (dispatch: Dispatch) => ({
   fetchCompanies: () => dispatch(fetchTable(Tables.ETCompanies)),
   setTableFilter: (filter: {
-    column: 'status' | 'status2' | 'invoiced';
+    column: 'status' | 'status2' | 'invoiced' | 'categoryId' | 'confirmedDate' | 'invoiceDate';
     values: (ContractStatus | ProductInstanceStatus | number | undefined)[];
   }) => {
     dispatch(setFilterTable(Tables.ETCompanies, filter));
   },
+  clearSearch: () => dispatch(searchTable(Tables.ETCompanies, '')),
   changeSort: (column: string) => {
     dispatch(changeSortTable(Tables.ETCompanies, column));
     dispatch(fetchTable(Tables.ETCompanies));

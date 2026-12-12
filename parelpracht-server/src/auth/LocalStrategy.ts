@@ -28,44 +28,45 @@ function validPassword(password: string, userSalt: string, userHash: string): bo
   return hashPassword(password, userSalt) === userHash;
 }
 
+const verifyLogin = async (email: string, password: string): Promise<User | undefined> => {
+  const userRepo = AppDataSource.getRepository(User);
+  const identityRepo = AppDataSource.getRepository(IdentityLocal);
+  const userEmail = normalizeEmail(email);
+  if (userEmail === false) {
+    throw new ApiError(HTTPStatus.BadRequest, INVALID_LOGIN);
+  }
+
+  const user = await userRepo.findOne({ where: { email: userEmail }, relations: ['roles'] });
+
+  const identity = user != null ? await identityRepo.findOneBy({ id: user.id }) : undefined;
+
+  // Check if the identity is found
+  if (identity == null) {
+    throw new ApiError(HTTPStatus.BadRequest, INVALID_LOGIN);
+  }
+  if (identity.hash == null || identity.salt == null) {
+    throw new ApiError(HTTPStatus.BadRequest, VERIFY_ACCOUNT);
+  }
+
+  // Check whether the user account is active
+  if (user?.roles.length === 0) {
+    throw new ApiError(HTTPStatus.BadRequest, ACCOUNT_INACTIVE);
+  }
+
+  if (!validPassword(password, identity.salt, identity.hash)) {
+    throw new ApiError(HTTPStatus.BadRequest, INVALID_LOGIN);
+  }
+
+  return (await userRepo.findOneBy({ id: identity.id })) || undefined;
+};
+
 export default new LocalStrategy(
   {
     usernameField: 'email',
     passwordField: 'password',
   },
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- async is allowed here
-  async (email, password, done) => {
-    const userRepo = AppDataSource.getRepository(User);
-    const identityRepo = AppDataSource.getRepository(IdentityLocal);
-    const userEmail = normalizeEmail(email);
-    if (userEmail === false) {
-      return done(new ApiError(HTTPStatus.BadRequest, INVALID_LOGIN));
-    }
-
-    const user = await userRepo.findOne({ where: { email: userEmail }, relations: ['roles'] });
-
-    const identity = user != null ? await identityRepo.findOneBy({ id: user.id }) : undefined;
-
-    // Check if the identity is found
-    if (identity == null) {
-      return done(new ApiError(HTTPStatus.BadRequest, INVALID_LOGIN));
-    }
-    if (identity.hash == null || identity.salt == null) {
-      return done(new ApiError(HTTPStatus.BadRequest, VERIFY_ACCOUNT));
-    }
-
-    // Check whether the user account is active
-    if (user?.roles.length === 0) {
-      return done(new ApiError(HTTPStatus.BadRequest, ACCOUNT_INACTIVE));
-    }
-
-    if (!validPassword(password, identity.salt, identity.hash)) {
-      return done(new ApiError(HTTPStatus.BadRequest, INVALID_LOGIN));
-    }
-
-    const user2 = (await userRepo.findOneBy({ id: identity.id })) || undefined;
-
-    return done(null, user2);
+  (email, password, done) => {
+    verifyLogin(email, password).then((user) => done(null, user), done);
   },
 );
 

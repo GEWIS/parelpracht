@@ -5,6 +5,11 @@ import type { User } from '../../src/entity/User';
 import { getDataSource } from '../db';
 import { Contract } from '../../src/entity/Contract';
 import { ProductInstance } from '../../src/entity/ProductInstance';
+import { ContractActivity } from '../../src/entity/activity/ContractActivity';
+import { ProductInstanceActivity } from '../../src/entity/activity/ProductInstanceActivity';
+import { ActivityType } from '../../src/entity/enums/ActivityType';
+import { ContractStatus } from '../../src/entity/enums/ContractStatus';
+import { ProductInstanceStatus } from '../../src/entity/enums/ProductActivityStatus';
 import { Roles } from '../../src/entity/enums/Roles';
 import { createCompany } from './company';
 import { createContact } from './contact';
@@ -68,6 +73,46 @@ export async function addProductInstance(
       ...overrides,
       productId,
       contractId,
+    }),
+  );
+}
+
+export async function addContractStatus(
+  contractId: number,
+  createdById: number,
+  subType: ContractStatus = ContractStatus.CREATED,
+): Promise<ContractActivity> {
+  const ds = await getDataSource();
+  const repo = ds.getRepository(ContractActivity);
+
+  return repo.save(
+    repo.create({
+      type: ActivityType.STATUS,
+      subType,
+      descriptionEnglish: '',
+      descriptionDutch: '',
+      contractId,
+      createdById,
+    }),
+  );
+}
+
+export async function addProductInstanceStatus(
+  productInstanceId: number,
+  createdById: number,
+  subType: ProductInstanceStatus = ProductInstanceStatus.NOTDELIVERED,
+): Promise<ProductInstanceActivity> {
+  const ds = await getDataSource();
+  const repo = ds.getRepository(ProductInstanceActivity);
+
+  return repo.save(
+    repo.create({
+      type: ActivityType.STATUS,
+      subType,
+      descriptionEnglish: '',
+      descriptionDutch: '',
+      productInstanceId,
+      createdById,
     }),
   );
 }

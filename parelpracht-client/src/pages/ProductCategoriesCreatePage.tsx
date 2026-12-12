@@ -12,6 +12,7 @@ import { SingleEntities } from '../stores/single/single';
 import ProductCategoryProps from '../components/entities/productcategories/ProductCategoryProps';
 import { TransientAlert } from '../stores/alerts/actions';
 import { showTransientAlert } from '../stores/alerts/actionCreators';
+import { closeModal } from '../helpers/navigation';
 import { withRouter, WithRouter } from '../WithRouter';
 
 interface Props extends WithRouter {
@@ -45,7 +46,7 @@ class ProductCategoriesCreatePage extends Component<Props> {
 
   close = () => {
     const { navigate } = this.props.router;
-    navigate(-1);
+    closeModal(navigate, '/category');
   };
 
   public render() {
