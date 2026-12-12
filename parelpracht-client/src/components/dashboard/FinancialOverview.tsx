@@ -246,7 +246,7 @@ function FinancialOverview() {
                 type="amount"
               />
             </Table.Cell>
-            <Table.Cell onClick={() => goToInsightsTable('delivered')}>
+            <Table.Cell onClick={() => goToInsightsTable('invoiced')}>
               <FinancialOverviewField
                 fields={[t('dashboard.financialOverview.delivered'), t('dashboard.financialOverview.notDelivered')]}
                 values={[data?.invoiced.delivered.nrOfProducts || 0, data?.invoiced.notDelivered.nrOfProducts || 0]}
