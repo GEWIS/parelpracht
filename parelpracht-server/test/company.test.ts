@@ -2,8 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { loginAs, anonAgent } from './agent';
 import { createCompany } from './factories/company';
 import { createContact } from './factories/contact';
+import { addContractStatus, addProductInstance, addProductInstanceStatus, createContract } from './factories/contract';
+import type { Company } from '../src/entity/Company';
 import { Roles } from '../src/entity/enums/Roles';
 import { CompanyStatus } from '../src/entity/enums/CompanyStatus';
+import { ContractStatus } from '../src/entity/enums/ContractStatus';
 import type { CompanyParams } from '../src/services/CompanyService';
 
 function companyPayload(overrides: Partial<CompanyParams> = {}): CompanyParams {
@@ -15,6 +18,19 @@ function companyPayload(overrides: Partial<CompanyParams> = {}): CompanyParams {
     addressCountry: 'Netherlands',
     ...overrides,
   };
+}
+
+async function createCompanyWithContract(name: string, statuses?: ContractStatus[]) {
+  await createInsightsContract(await createCompany({ name }), statuses);
+}
+
+async function createInsightsContract(company: Company, statuses: ContractStatus[] = [ContractStatus.CREATED]) {
+  const { contract, user } = await createContract({ company });
+  const product = await addProductInstance(contract.id);
+  for (const status of statuses) {
+    await addContractStatus(contract.id, user.id, status);
+  }
+  await addProductInstanceStatus(product.id, user.id);
 }
 
 describe('CompanyController', () => {
@@ -43,6 +59,85 @@ describe('CompanyController', () => {
 
       expect(res.body.count).toBe(1);
       expect(res.body.list[0].name).toBe('Searchable Unique Name');
+    });
+  });
+
+  describe('POST /api/company/extensive (insights)', () => {
+    const sorting = { column: 'companyName', direction: 'ASC' };
+    const names = (res: { body: { list: { name: string }[] } }) => res.body.list.map(({ name }) => name);
+
+    it('returns every company exactly once across pages', async () => {
+      await createCompanyWithContract('Alpha Co');
+      await createCompanyWithContract('Beta Co');
+      await createCompanyWithContract('Gamma Co');
+      const { agent } = await loginAs();
+
+      const first = await agent.post('/api/company/extensive').send({ sorting, skip: 0, take: 2 }).expect(200);
+      const second = await agent.post('/api/company/extensive').send({ sorting, skip: 2, take: 2 }).expect(200);
+
+      expect(first.body.count).toBe(3);
+      expect(names(first)).toEqual(['Alpha Co', 'Beta Co']);
+      expect(names(second)).toEqual(['Gamma Co']);
+    });
+
+    it.each([
+      ['ASC', ['Alpha Co', 'Beta Co'], ['Gamma Co']],
+      ['DESC', ['Gamma Co', 'Beta Co'], ['Alpha Co']],
+    ])('sorts by name across pages (%s)', async (direction, firstPage, secondPage) => {
+      await createCompanyWithContract('Gamma Co');
+      await createCompanyWithContract('Alpha Co');
+      await createCompanyWithContract('Beta Co');
+      const { agent } = await loginAs();
+      const params = { sorting: { column: 'companyName', direction }, take: 2 };
+
+      const first = await agent
+        .post('/api/company/extensive')
+        .send({ ...params, skip: 0 })
+        .expect(200);
+      const second = await agent
+        .post('/api/company/extensive')
+        .send({ ...params, skip: 2 })
+        .expect(200);
+
+      expect(names(first)).toEqual(firstPage);
+      expect(names(second)).toEqual(secondPage);
+    });
+
+    it('keeps the contracts of companies with the same name together', async () => {
+      const [one, two] = [await createCompany({ name: 'Same Co' }), await createCompany({ name: 'Same Co' })];
+      for (const company of [one, two, one]) {
+        await createInsightsContract(company);
+      }
+      const { agent } = await loginAs();
+
+      const res = await agent.post('/api/company/extensive').send({ sorting, skip: 0, take: 10 }).expect(200);
+
+      expect(res.body.list.map(({ id }: { id: number }) => id)).toEqual([one.id, two.id]);
+      expect(res.body.list[0].contracts).toHaveLength(2);
+    });
+
+    it('returns all companies when take is omitted', async () => {
+      await createCompanyWithContract('Alpha Co');
+      await createCompanyWithContract('Beta Co');
+      const { agent } = await loginAs();
+
+      const res = await agent.post('/api/company/extensive').send({ sorting, skip: 0 }).expect(200);
+
+      expect(names(res)).toEqual(['Alpha Co', 'Beta Co']);
+    });
+
+    it('fills pages with companies whose current contract status matches the filter', async () => {
+      await createCompanyWithContract('Alpha Co', [ContractStatus.CREATED, ContractStatus.PROPOSED]);
+      await createCompanyWithContract('Beta Co');
+      const { agent } = await loginAs();
+
+      const res = await agent
+        .post('/api/company/extensive')
+        .send({ sorting, filters: [{ column: 'status2', values: [ContractStatus.CREATED] }], skip: 0, take: 1 })
+        .expect(200);
+
+      expect(res.body.count).toBe(1);
+      expect(names(res)).toEqual(['Beta Co']);
     });
   });
 
