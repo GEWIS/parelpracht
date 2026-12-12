@@ -394,7 +394,7 @@ export default class PdfGenerator {
     file = this.createPricingTable(file, contract.products, settings.language, settings.showDiscountPercentages);
     file = this.createProductList(file, contract.products, settings.language);
 
-    file = replaceAll(file, '{{debtornumber}}', `C${settings.recipient.id}`);
+    file = replaceAll(file, '{{debtornumber}}', `C${contract.id}`);
 
     if (settings.contentType === ContractType.CONTRACT) {
       file = this.createSpecificationList(file, contract.products, settings.language);
@@ -443,7 +443,10 @@ export default class PdfGenerator {
     file = replaceAll(file, '{{duemonth}}', (dueDate.getMonth() + 1).toString());
     file = replaceAll(file, '{{dueyear}}', dueDate.getFullYear().toString());
 
-    file = replaceAll(file, '{{debtornumber}}', `C${settings.recipient.id}`);
+    const contractIds = [...new Set((invoice.products ?? []).map((p) => p.contractId))].sort((a, b) => a - b);
+    const contractNumber = contractIds.length > 0 ? contractIds.map((id) => `C${id}`).join(', ') : '-';
+    file = replaceAll(file, '{{debtornumber}}', contractNumber);
+    file = replaceAll(file, '{{invoicetype}}', '');
 
     const startDate = new Date(invoice.startDate);
     const quartiles = {
@@ -519,6 +522,7 @@ export default class PdfGenerator {
     file = replaceAll(file, '{{dueyear}}', dueDate.getFullYear().toString());
 
     file = replaceAll(file, '{{debtornumber}}', params.recipient.number);
+    file = replaceAll(file, '{{invoicetype}}', 'custominvoice,');
 
     let totalDiscountPriceNoVat = 0;
     let totalPriceWithVat = 0;
