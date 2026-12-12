@@ -1,57 +1,46 @@
-import { Component } from 'react';
+import { useEffect, useState } from 'react';
 import { Segment, Table } from 'semantic-ui-react';
-import { WithTranslation, withTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { Client, ExpiredInvoice } from '../../clients/server.generated';
 import DashboardInvoicesRow from './DashboardInvoicesRow';
 import './DashboardInvoices.scss';
 
-type Props = WithTranslation;
+function DashboardInvoices() {
+  const { t } = useTranslation();
+  const [invoices, setInvoices] = useState<ExpiredInvoice[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
 
-interface State {
-  invoices: ExpiredInvoice[];
-  loading: boolean;
-}
-
-class DashboardInvoices extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      invoices: [],
-      loading: false,
-    };
-  }
-
-  componentDidMount() {
+  useEffect(() => {
+    let cancelled = false;
     const client = new Client();
-    this.setState({ loading: true });
+    setLoading(true);
     client
       .getExpiredInvoices()
-      .then((invoices) => {
-        this.setState({
-          invoices,
-          loading: false,
-        });
+      .then((result) => {
+        if (!cancelled) {
+          setInvoices(result);
+          setLoading(false);
+        }
       })
       .catch(console.error);
-  }
 
-  render() {
-    const { t } = this.props;
-    const { invoices } = this.state;
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-    return (
-      <Segment loading={this.state.loading}>
-        <h3>{t('dashboard.expiredInvoices.header')}</h3>
-        <Table striped compact fixed singleLine className="expired-invoices" unstackable>
-          <Table.Body>
-            {invoices.map((i) => (
-              <DashboardInvoicesRow invoice={i} key={i.id} />
-            ))}
-          </Table.Body>
-        </Table>
-      </Segment>
-    );
-  }
+  return (
+    <Segment loading={loading}>
+      <h3>{t('dashboard.expiredInvoices.header')}</h3>
+      <Table striped compact fixed singleLine className="expired-invoices" unstackable>
+        <Table.Body>
+          {invoices.map((i) => (
+            <DashboardInvoicesRow invoice={i} key={i.id} />
+          ))}
+        </Table.Body>
+      </Table>
+    </Segment>
+  );
 }
 
-export default withTranslation()(DashboardInvoices);
+export default DashboardInvoices;
