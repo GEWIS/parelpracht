@@ -1,8 +1,8 @@
 import { Component } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useParams } from 'react-router-dom';
 import { Breadcrumb, Container, Grid, Header, Loader, Segment } from 'semantic-ui-react';
 import { Dispatch } from 'redux';
-import { connect } from 'react-redux';
+import { connect, useSelector } from 'react-redux';
 import { withTranslation, WithTranslation } from 'react-i18next';
 import { Roles, User } from '../clients/server.generated';
 import { fetchSingle, clearSingle } from '../stores/single/actionCreators';
@@ -16,6 +16,7 @@ import { formatContactName } from '../helpers/contact';
 import { TransientAlert } from '../stores/alerts/actions';
 import { showTransientAlert } from '../stores/alerts/actionCreators';
 import UserMoveAssignmentsButton from '../components/entities/user/UserMoveAssignmentsButton';
+import { canViewUser } from '../stores/auth/selectors';
 import { isProfile } from '../stores/user/selectors';
 import UserApiKey from '../components/entities/user/UserApiKey';
 import UserBackgroundModal from '../components/files/UserBackgroundModal';
@@ -24,6 +25,7 @@ import UserAuthSettings from '../components/entities/user/UserAuthSettings';
 import { TitleContext } from '../components/TitleContext';
 import { withRouter, WithRouter } from '../WithRouter';
 import NotFound from './NotFound';
+import NoRights from './NoRights';
 
 interface Props extends WithTranslation, WithRouter {
   user: User | undefined;
@@ -181,4 +183,15 @@ const mapDispatchToProps = (dispatch: Dispatch) => ({
 
 SingleUserPage.contextType = TitleContext;
 
-export default withTranslation()(withRouter(connect(mapStateToProps, mapDispatchToProps)(SingleUserPage)));
+const ConnectedSingleUserPage = withTranslation()(
+  withRouter(connect(mapStateToProps, mapDispatchToProps)(SingleUserPage)),
+);
+
+function AuthorizedSingleUserPage() {
+  const { userId } = useParams();
+  const canView = useSelector((state: RootState) => canViewUser(state, Number(userId)));
+
+  return canView ? <ConnectedSingleUserPage /> : <NoRights />;
+}
+
+export default AuthorizedSingleUserPage;
