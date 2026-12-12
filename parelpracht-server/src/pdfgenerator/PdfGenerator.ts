@@ -446,6 +446,7 @@ export default class PdfGenerator {
     const contractIds = [...new Set((invoice.products ?? []).map((p) => p.contractId))].sort((a, b) => a - b);
     const contractNumber = contractIds.length > 0 ? contractIds.map((id) => `C${id}`).join(', ') : '-';
     file = replaceAll(file, '{{debtornumber}}', contractNumber);
+    file = replaceAll(file, '{{invoicetype}}', '');
 
     const startDate = new Date(invoice.startDate);
     const quartiles = {
@@ -521,6 +522,7 @@ export default class PdfGenerator {
     file = replaceAll(file, '{{dueyear}}', dueDate.getFullYear().toString());
 
     file = replaceAll(file, '{{debtornumber}}', params.recipient.number);
+    file = replaceAll(file, '{{invoicetype}}', 'custominvoice,');
 
     let totalDiscountPriceNoVat = 0;
     let totalPriceWithVat = 0;

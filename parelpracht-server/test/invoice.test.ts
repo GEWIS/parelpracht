@@ -7,6 +7,7 @@ import { createContact } from './factories/contact';
 import { createContract, addProductInstance } from './factories/contract';
 import { createUser } from './factories/user';
 import { createInvoice, createProductInstance, createProduct } from './factories/invoice';
+import { createVAT } from './factories/vat';
 import { Roles } from '../src/entity/enums/Roles';
 import { VAT } from '../src/entity/enums/ValueAddedTax';
 import { InvoiceStatus } from '../src/entity/enums/InvoiceStatus';
@@ -352,6 +353,7 @@ describe('Invoice API', () => {
       fs.rmSync(file.location, { force: true });
 
       expect(tex).toContain(`\\setDebtorNumber{C${contract.id}}`);
+      expect(tex).not.toContain('custominvoice');
     });
 
     it('lists multiple unique contract numbers sorted ascending', async () => {
@@ -406,6 +408,39 @@ describe('Invoice API', () => {
       fs.rmSync(file.location, { force: true });
 
       expect(tex).toContain('\\setDebtorNumber{-}');
+    });
+  });
+
+  describe('POST /api/invoice/custom', () => {
+    it('passes the custominvoice option and recipient number to the letter template', async () => {
+      await createVAT();
+      const { agent } = await loginAs([Roles.FINANCIAL]);
+
+      const res = await agent
+        .post('/api/invoice/custom')
+        .send({
+          language: Language.ENGLISH,
+          fileType: ReturnFileType.TEX,
+          subject: 'Custom Invoice',
+          ourReference: 'REF-1',
+          date: new Date().toISOString(),
+          recipient: {
+            name: 'Jane Doe',
+            number: '1234',
+          },
+          products: [
+            {
+              name: 'Custom Item',
+              amount: 1,
+              pricePerOne: 1000,
+              valueAddedTax: VAT.HIGH,
+            },
+          ],
+        })
+        .expect(200);
+
+      expect(res.text).toContain('custominvoice');
+      expect(res.text).toContain('\\setDebtorNumber{1234}');
     });
   });
 });
