@@ -3,6 +3,7 @@ import { Container, Grid, Header, Icon, Segment } from 'semantic-ui-react';
 import { useTranslation } from 'react-i18next';
 import ContractTableExtensive from '../components/megatable/MegaTable';
 import ContractTableExtensiveControls from '../components/megatable/MegaTableControls';
+import MegaTableFilters from '../components/megatable/MegaTableFilters';
 import { useTitle } from '../components/TitleContext';
 import { withRouter } from '../WithRouter';
 
@@ -32,6 +33,7 @@ function Insights() {
           </Grid>
 
           <ContractTableExtensiveControls />
+          <MegaTableFilters />
         </Container>
       </Segment>
       <Container style={{ marginTop: '20px' }}>

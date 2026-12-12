@@ -483,6 +483,12 @@
       "title": "Wachtwoord vergeten"
     },
     "insights": {
+      "filters": {
+        "allCategories": "Alle categorieën",
+        "confirmedDate": "Bevestigd tussen",
+        "invoiceDate": "Gefactureerd tussen",
+        "periodPlaceholder": "Kies een periode"
+      },
       "header": "Inzicht",
       "notInvoiced": "Niet gefactureerd",
       "nrOfProducts": "Aantal producten",
