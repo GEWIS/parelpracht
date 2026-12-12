@@ -1,61 +1,44 @@
-import { Component, ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { Button, Icon, Image, Input, Modal } from 'semantic-ui-react';
-import { connect } from 'react-redux';
-import { Dispatch } from 'redux';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { FilesClient } from '../../clients/filesClient';
-import { Client, User } from '../../clients/server.generated';
+import { Client } from '../../clients/server.generated';
 import { SingleEntities } from '../../stores/single/single';
 import UserAvatar from '../entities/user/UserAvatar';
 import { RootState } from '../../stores/store';
 import { authFetchProfile } from '../../stores/auth/actionCreators';
 
-interface Props extends WithTranslation {
+interface Props {
   entity: SingleEntities;
   entityId: number;
   entityName: string;
   fileName: string;
   fetchEntity: (entityId: number) => void;
-
-  loggedInUser?: User;
-  fetchAuthProfile: () => void;
 }
 
-interface State {
-  open: boolean;
-}
+function LogoAvatarModal({ entity, entityId, entityName, fileName, fetchEntity }: Props) {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const loggedInUser = useSelector((state: RootState) => state.auth.profile);
+  const [open, setOpen] = useState<boolean>(false);
 
-class LogoAvatarModal extends Component<Props, State> {
-  static defaultProps = {
-    loggedInUser: undefined,
-  };
-
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      open: false,
-    };
-  }
-
-  updateAuthedUser = () => {
-    const { entity, entityId, loggedInUser, fetchAuthProfile } = this.props;
-
+  const updateAuthedUser = () => {
     if (entity === SingleEntities.User && entityId === loggedInUser!.id) {
-      fetchAuthProfile();
+      dispatch(authFetchProfile());
     }
   };
 
-  openModal = () => {
-    this.setState({ open: true });
+  const openModal = () => {
+    setOpen(true);
   };
 
-  closeModal = () => {
-    this.setState({ open: false });
+  const closeModal = () => {
+    setOpen(false);
   };
 
-  updateImage = async (fileData: Blob) => {
+  const updateImage = async (fileData: Blob) => {
     const client = new FilesClient();
-    const { entityId, entity, fetchEntity } = this.props;
     const formData = new FormData();
     formData.append('file', fileData);
     const result = await client.uploadLogo(entityId, formData, entity);
@@ -63,11 +46,10 @@ class LogoAvatarModal extends Component<Props, State> {
       fetchEntity(entityId);
     }
 
-    if (entity === SingleEntities.User) this.updateAuthedUser();
+    if (entity === SingleEntities.User) updateAuthedUser();
   };
 
-  removeImage = async () => {
-    const { entity, entityId, fetchEntity } = this.props;
+  const removeImage = async () => {
     const client = new Client();
     let result;
     if (entity === SingleEntities.Company) {
@@ -79,12 +61,10 @@ class LogoAvatarModal extends Component<Props, State> {
       fetchEntity(entityId);
     }
 
-    if (entity === SingleEntities.User) this.updateAuthedUser();
+    if (entity === SingleEntities.User) updateAuthedUser();
   };
 
-  public renderUserAvatar(): ReactNode {
-    const { entityName, entityId, fileName, t } = this.props;
-    const { open } = this.state;
+  const renderUserAvatar = (): ReactNode => {
     const image =
       fileName === '' ? (
         <Button
@@ -121,7 +101,7 @@ class LogoAvatarModal extends Component<Props, State> {
           color="red"
           floated="left"
           onClick={() => {
-            this.removeImage().catch(console.error);
+            removeImage().catch(console.error);
           }}
         >
           <Icon name="trash" />
@@ -130,7 +110,7 @@ class LogoAvatarModal extends Component<Props, State> {
       );
 
     return (
-      <Modal onClose={() => this.closeModal()} onOpen={() => this.openModal()} open={open} size="small" trigger={image}>
+      <Modal onClose={() => closeModal()} onOpen={() => openModal()} open={open} size="small" trigger={image}>
         <Modal.Header>{t('pages.user.avatar.modalHeader', { name: entityName })}</Modal.Header>
         <Modal.Content image>
           {imageModal}
@@ -140,7 +120,7 @@ class LogoAvatarModal extends Component<Props, State> {
               type="file"
               id={`form-file-${entityId}-file`}
               onChange={(e) => {
-                this.updateImage(e.target.files![0]).catch(console.error);
+                updateImage(e.target.files![0]).catch(console.error);
               }}
               style={{ width: '80%' }}
             />
@@ -148,15 +128,13 @@ class LogoAvatarModal extends Component<Props, State> {
         </Modal.Content>
         <Modal.Actions>
           {deleteButton}
-          <Button onClick={() => this.closeModal()}>{t('buttons.cancel')}</Button>
+          <Button onClick={() => closeModal()}>{t('buttons.cancel')}</Button>
         </Modal.Actions>
       </Modal>
     );
-  }
+  };
 
-  public renderCompanyLogo(): ReactNode {
-    const { entityName, entityId, fileName } = this.props;
-    const { open } = this.state;
+  const renderCompanyLogo = (): ReactNode => {
     const image =
       fileName === '' ? (
         <Button
@@ -198,7 +176,7 @@ class LogoAvatarModal extends Component<Props, State> {
           color="red"
           floated="left"
           onClick={() => {
-            this.removeImage().catch(console.error);
+            removeImage().catch(console.error);
           }}
         >
           <Icon name="trash" />
@@ -207,7 +185,7 @@ class LogoAvatarModal extends Component<Props, State> {
       );
 
     return (
-      <Modal onClose={() => this.closeModal()} onOpen={() => this.openModal()} open={open} size="small" trigger={image}>
+      <Modal onClose={() => closeModal()} onOpen={() => openModal()} open={open} size="small" trigger={image}>
         <Modal.Header>{entityName} Logo</Modal.Header>
         <Modal.Content image>
           {imageModal}
@@ -217,7 +195,7 @@ class LogoAvatarModal extends Component<Props, State> {
               type="file"
               id={`form-file-${entityId}-file`}
               onChange={(e) => {
-                this.updateImage(e.target.files![0]).catch(console.error);
+                updateImage(e.target.files![0]).catch(console.error);
               }}
               style={{ width: '80%' }}
             />
@@ -225,33 +203,20 @@ class LogoAvatarModal extends Component<Props, State> {
         </Modal.Content>
         <Modal.Actions>
           {deleteButton}
-          <Button onClick={() => this.closeModal()}>Cancel</Button>
+          <Button onClick={() => closeModal()}>Cancel</Button>
         </Modal.Actions>
       </Modal>
     );
-  }
+  };
 
-  public render() {
-    const { entity } = this.props;
-    switch (entity) {
-      case SingleEntities.Company:
-        return this.renderCompanyLogo();
-      case SingleEntities.User:
-        return this.renderUserAvatar();
-      default:
-        throw new Error(`Entity ${entity} does not support logos or avatars`);
-    }
+  switch (entity) {
+    case SingleEntities.Company:
+      return renderCompanyLogo();
+    case SingleEntities.User:
+      return renderUserAvatar();
+    default:
+      throw new Error(`Entity ${entity} does not support logos or avatars`);
   }
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    loggedInUser: state.auth.profile,
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  fetchAuthProfile: () => dispatch(authFetchProfile()),
-});
-
-export default withTranslation()(connect(mapStateToProps, mapDispatchToProps)(LogoAvatarModal));
+export default LogoAvatarModal;
