@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { loginAs, anonAgent } from './agent';
 import { createProduct, createProductCategory, createValueAddedTax, createProductPricing } from './factories/product';
+import { addProductInstance, createContract } from './factories/contract';
+import { createInvoice } from './factories/invoice';
+import { getDataSource } from './db';
+import { Contract } from '../src/entity/Contract';
+import { Invoice } from '../src/entity/Invoice';
 import { ProductStatus } from '../src/entity/enums/ProductStatus';
 import { Roles } from '../src/entity/enums/Roles';
 
@@ -233,6 +238,53 @@ describe('Product API', () => {
       const product = await createProduct();
       const { agent } = await loginAs();
       await agent.put(`/api/product/${product.id}/pricing`).send({ description: 'x' }).expect(404);
+    });
+  });
+
+  describe('contracts and invoices of a product', () => {
+    const updateDates = ['2025-03-01', '2025-05-01', '2025-01-01', '2025-04-01', '2025-02-01'];
+    const newestFirst = [...updateDates].sort().reverse();
+
+    it('returns contracts ordered by last update, newest first, across pages', async () => {
+      const ds = await getDataSource();
+      const product = await createProduct();
+      for (const date of updateDates) {
+        const { contract } = await createContract({ overrides: { title: date } });
+        await addProductInstance(contract.id, { productId: product.id });
+        await ds.getRepository(Contract).update(contract.id, { updatedAt: new Date(date) });
+      }
+      const { agent } = await loginAs();
+
+      const titles: string[] = [];
+      for (const skip of [0, 2, 4]) {
+        const res = await agent.post(`/api/product/${product.id}/contracts`).send({ skip, take: 2 }).expect(200);
+        expect(res.body.count).toBe(updateDates.length);
+        titles.push(...res.body.list.map((p: { contract: Contract }) => p.contract.title));
+      }
+
+      expect(titles).toEqual(newestFirst);
+    });
+
+    it('returns invoices ordered by last update, newest first, across pages', async () => {
+      const ds = await getDataSource();
+      const product = await createProduct();
+      const { contract, company } = await createContract();
+      for (const date of updateDates) {
+        const { invoice } = await createInvoice({ company, overrides: { title: date } });
+        await addProductInstance(contract.id, { productId: product.id, invoiceId: invoice.id });
+        await ds.getRepository(Invoice).update(invoice.id, { updatedAt: new Date(date) });
+      }
+      await addProductInstance(contract.id, { productId: product.id });
+      const { agent } = await loginAs();
+
+      const titles: string[] = [];
+      for (const skip of [0, 2, 4]) {
+        const res = await agent.post(`/api/product/${product.id}/invoices`).send({ skip, take: 2 }).expect(200);
+        expect(res.body.count).toBe(updateDates.length);
+        titles.push(...res.body.list.map((p: { invoice: Invoice }) => p.invoice.title));
+      }
+
+      expect(titles).toEqual(newestFirst);
     });
   });
 

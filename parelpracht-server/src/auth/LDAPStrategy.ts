@@ -72,8 +72,7 @@ export const updateUserInformation = async (user: User, ldapUser: LDAPUser): Pro
 };
 
 export const ldapLogin = (req: ExpressRequest, res: express.Response, next: express.NextFunction) => {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- this seems to be correct
-  passport.authenticate('ldapauth', async (err: Error, ldapUser: LDAPUser, info: AuthInfo) => {
+  const finishLogin = async (err: Error, ldapUser: LDAPUser, info: AuthInfo) => {
     if (err) {
       return next(err);
     }
@@ -137,5 +136,10 @@ export const ldapLogin = (req: ExpressRequest, res: express.Response, next: expr
       }
       return res.send();
     });
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- this seems to be correct
+  passport.authenticate('ldapauth', (err: Error, ldapUser: LDAPUser, info: AuthInfo) => {
+    finishLogin(err, ldapUser, info).catch(next);
   })(req, res, next);
 };

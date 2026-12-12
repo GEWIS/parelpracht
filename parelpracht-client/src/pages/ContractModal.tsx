@@ -12,6 +12,7 @@ import AlertContainer from '../components/alerts/AlertContainer';
 import { SingleEntities } from '../stores/single/single';
 import { getSingle } from '../stores/single/selectors';
 import { TitleContext } from '../components/TitleContext';
+import { closeModal } from '../helpers/navigation';
 import { withRouter, WithRouter } from '../WithRouter';
 
 interface Props extends WithTranslation, WithRouter {
@@ -37,11 +38,15 @@ class ContractModal extends Component<Props> {
 
   close = () => {
     const { params, navigate } = this.props.router;
+    let parentPath = '/contract';
     // If the modal is not opened on a company page, we cannot refresh the company information
     if (params.companyId !== undefined) {
       this.props.fetchCompany(parseInt(params.companyId, 10));
+      parentPath = `/company/${params.companyId}`;
+    } else if (params.productId !== undefined) {
+      parentPath = `/product/${params.productId}`;
     }
-    navigate(-1);
+    closeModal(navigate, parentPath);
   };
 
   public render() {

@@ -13,3 +13,7 @@ export function isAuthenticatedUser(state: RootState, id: number): boolean {
   if (state.auth.profile === undefined) return false;
   return state.auth.profile.id === id;
 }
+
+export function canViewUser(state: RootState, id: number): boolean {
+  return authedUserHasRole(state, Roles.ADMIN) || isAuthenticatedUser(state, id);
+}

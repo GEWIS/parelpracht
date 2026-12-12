@@ -113,7 +113,7 @@ function arrayToQueryArray(arr: string[] | number[]) {
 function arrayNumberError(array: number[], msg: string) {
   if (
     array.some((x) => {
-      return Number.isNaN(x);
+      return Number.isNaN(Number(x));
     })
   ) {
     throw new ApiError(HTTPStatus.BadRequest, msg);
@@ -205,7 +205,7 @@ export default class RawQueries {
 
   private inYearsFilter(column: string, years: number[]): string {
     arrayNumberError(years, 'Year is not a number');
-    return `${this.extractYear(column)} IN ${arrayToQueryArray(years.map(toString))}`;
+    return `${this.extractYear(column)} IN (${years.map((year) => this.formatDateParameter(Number(year))).join(', ')})`;
   }
 
   private inPeriodFilter(column: string, period: string[], msg: string): string {
