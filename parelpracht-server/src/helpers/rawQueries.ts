@@ -361,7 +361,7 @@ export default class RawQueries {
 
     const sorting =
       lp.sorting !== undefined && lp.sorting.column === 'companyName'
-        ? `company.name ${lp.sorting.direction}`
+        ? `company.name ${lp.sorting.direction}, company.id`
         : 'company.id';
 
     query += `
@@ -383,7 +383,7 @@ export default class RawQueries {
         WHERE (a2.id is NULL AND b2.id is NULL ${filters.company} ${filters.invoice} ${filters.product} AND company.id IN (
           SELECT id
           FROM (
-            SELECT ROW_NUMBER() OVER (ORDER BY company.id) as rownr, company.id as id
+            SELECT ROW_NUMBER() OVER (ORDER BY ${sorting}) as rownr, company.id as id
             FROM product_instance p
             JOIN product_instance_activity a1 ON (p.id = a1."productInstanceId" AND a1.type = 'STATUS' ${filters.status})
             LEFT OUTER JOIN product_instance_activity a2 ON (p.id = a2."productInstanceId" AND
@@ -396,11 +396,10 @@ export default class RawQueries {
               b2.type = 'STATUS')
             LEFT JOIN company ON company.id = contract."companyId"
             LEFT JOIN invoice ON invoice.id = p."invoiceId"
-            WHERE (a2.id is NULL ${filters.company} ${filters.invoice} ${filters.product})
-            GROUP BY company.id
-            ORDER BY company.id
+            WHERE (a2.id is NULL AND b2.id is NULL ${filters.company} ${filters.invoice} ${filters.product})
+            GROUP BY company.id, company.name
           ) as x
-          ${lp.take ? `WHERE (rownr > ${lp.skip || 0} AND rownr < ${(lp.skip || 0) + lp.take}` : ''})
+          ${lp.take ? `WHERE rownr > ${lp.skip || 0} AND rownr <= ${(lp.skip || 0) + lp.take}` : ''}
         ))
         ORDER BY ${sorting}, contract.id, p.id
       `;
