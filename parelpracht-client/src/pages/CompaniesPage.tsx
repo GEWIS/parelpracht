@@ -6,6 +6,7 @@ import { Roles } from '../clients/server.generated';
 import AuthorizationComponent from '../components/AuthorizationComponent';
 import CompanyTable from '../components/entities/company/CompanyTable';
 import CompanyTableControls from '../components/entities/company/CompanyTableControls';
+import DownloadAddressesButton from '../components/entities/company/DownloadAddressesButton';
 import { useTitle } from '../components/TitleContext';
 import { withRouter } from '../WithRouter';
 
@@ -33,6 +34,7 @@ function CompaniesPage() {
               </Header>
             </Grid.Column>
             <Grid.Column>
+              <DownloadAddressesButton />
               <AuthorizationComponent roles={[Roles.ADMIN]} notFound={false}>
                 <Button icon labelPosition="left" primary floated="right" onClick={() => navigate('/company/new')}>
                   <Icon name="plus" />

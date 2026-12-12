@@ -433,6 +433,9 @@
   "pages": {
     "companies": {
       "addCompany": "Voeg bedrijf toe",
+      "downloadAddresses": "Download adressen",
+      "downloadAddressesError": "De adressen konden niet worden gedownload.",
+      "downloadAddressesHint": "Adressen van alle bedrijven met een gesloten contract dat nog niet is voldaan of geannuleerd",
       "subheader": "Alle bedrijven"
     },
     "contacts": {

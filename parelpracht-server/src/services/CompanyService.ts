@@ -2,6 +2,7 @@ import { FindManyOptions, Repository } from 'typeorm';
 import { ListParams } from '../controllers/ListParams';
 import { Company } from '../entity/Company';
 import { Contact } from '../entity/Contact';
+import { ContractStatus } from '../entity/enums/ContractStatus';
 import { ApiError, HTTPStatus } from '../helpers/error';
 import { addQueryWhereClause } from '../helpers/filters';
 import { CompanyStatus } from '../entity/enums/CompanyStatus';
@@ -9,6 +10,8 @@ import FileHelper from '../helpers/fileHelper';
 import { createActivitiesForEntityEdits } from '../helpers/activity';
 import { CompanyActivity } from '../entity/activity/CompanyActivity';
 import { User } from '../entity/User';
+import toCsv from '../helpers/csv';
+import countries from '../helpers/countries.json';
 import RawQueries, { ETCompany } from '../helpers/rawQueries';
 import AppDataSource from '../database';
 import ActivityService from './ActivityService';
@@ -102,6 +105,35 @@ export default class CompanyService {
 
   async getCompanySummaries(): Promise<CompanySummary[]> {
     return this.repo.find({ select: ['id', 'name', 'logoFilename', 'status'] });
+  }
+
+  /**
+   * Get the addresses of all companies with a contract that is confirmed, but not finished or cancelled
+   */
+  async getContractedCompanyAddresses(): Promise<Buffer> {
+    const companies = await this.repo
+      .createQueryBuilder('company')
+      .innerJoin('company.contracts', 'contract')
+      .innerJoin('contract.activities', 'confirmed', 'confirmed.subType = :confirmed', {
+        confirmed: ContractStatus.CONFIRMED,
+      })
+      .leftJoin('contract.activities', 'ended', 'ended.subType IN (:...ended)', {
+        ended: [ContractStatus.FINISHED, ContractStatus.CANCELLED],
+      })
+      .where('ended.id IS NULL')
+      .orderBy('company.name', 'ASC')
+      .getMany();
+
+    return toCsv([
+      ['Company', 'Street', 'Postal code', 'City', 'Country'],
+      ...companies.map((c) => [
+        c.name,
+        c.addressStreet,
+        c.addressPostalCode,
+        c.addressCity,
+        countries.find(({ Code }) => Code === c.addressCountry.toUpperCase())?.Name ?? c.addressCountry,
+      ]),
+    ]);
   }
 
   createCompany(params: CompanyParams): Promise<Company> {

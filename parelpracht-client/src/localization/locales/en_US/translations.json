@@ -435,6 +435,9 @@
   "pages": {
     "companies": {
       "addCompany": "Add company",
+      "downloadAddresses": "Download addresses",
+      "downloadAddressesError": "Could not download the addresses.",
+      "downloadAddressesHint": "Addresses of all companies with a confirmed contract that is not finished or cancelled",
       "subheader": "All companies"
     },
     "contacts": {

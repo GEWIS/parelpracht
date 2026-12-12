@@ -136,6 +136,12 @@ export class FilesClient {
     return response.status === 200 || response.status === 204;
   }
 
+  getCompanyAddresses(): Promise<boolean> {
+    return this.http.fetch(`${this.baseUrl}/company/addresses`).then((response: Response) => {
+      return this.processGetGeneralFile(response);
+    });
+  }
+
   generateContractFile(contractId: number, body: GenerateContractParams): Promise<boolean> {
     let url = `${this.baseUrl}/contract/{id}/file/generate`;
     if (contractId === undefined || contractId === null) throw new Error("The parameter 'id' must be defined.");

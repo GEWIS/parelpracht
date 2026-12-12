@@ -2,8 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { loginAs, anonAgent } from './agent';
 import { createCompany } from './factories/company';
 import { createContact } from './factories/contact';
+import { addProductInstance, createContract } from './factories/contract';
+import { getDataSource } from './db';
+import type { Company } from '../src/entity/Company';
 import { Roles } from '../src/entity/enums/Roles';
 import { CompanyStatus } from '../src/entity/enums/CompanyStatus';
+import { ContractStatus } from '../src/entity/enums/ContractStatus';
+import { ActivityType } from '../src/entity/enums/ActivityType';
+import { ContractActivity } from '../src/entity/activity/ContractActivity';
 import type { CompanyParams } from '../src/services/CompanyService';
 
 function companyPayload(overrides: Partial<CompanyParams> = {}): CompanyParams {
@@ -15,6 +21,24 @@ function companyPayload(overrides: Partial<CompanyParams> = {}): CompanyParams {
     addressCountry: 'Netherlands',
     ...overrides,
   };
+}
+
+async function createContractWithStatuses(company: Company, statuses: ContractStatus[]) {
+  const { contract, user } = await createContract({ company });
+  await addProductInstance(contract.id);
+  const repo = (await getDataSource()).getRepository(ContractActivity);
+  for (const subType of statuses) {
+    await repo.save(
+      repo.create({
+        type: ActivityType.STATUS,
+        subType,
+        descriptionEnglish: '',
+        descriptionDutch: '',
+        contractId: contract.id,
+        createdById: user.id,
+      }),
+    );
+  }
 }
 
 describe('CompanyController', () => {
@@ -43,6 +67,82 @@ describe('CompanyController', () => {
 
       expect(res.body.count).toBe(1);
       expect(res.body.list[0].name).toBe('Searchable Unique Name');
+    });
+  });
+
+  describe('GET /api/company/addresses', () => {
+    const { CREATED, SENT, CONFIRMED, FINISHED, CANCELLED } = ContractStatus;
+    const download = async (roles?: Roles[]) => {
+      const { agent } = await loginAs(roles);
+      const res = await agent
+        .get('/api/company/addresses')
+        .buffer()
+        .parse((stream, callback) => {
+          const chunks: Buffer[] = [];
+          stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+          stream.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      return { headers: res.headers, rows: (res.body as Buffer).toString('utf16le').split('\r\n') };
+    };
+
+    it('only includes companies with a contract that is confirmed and has not ended', async () => {
+      const contracts: Record<string, ContractStatus[][]> = {
+        'No contract': [],
+        Sent: [[CREATED, SENT]],
+        Finished: [[CREATED, CONFIRMED, FINISHED]],
+        Cancelled: [[CREATED, CONFIRMED, CANCELLED]],
+        Confirmed: [[CREATED, CONFIRMED]],
+        'Confirmed and finished': [
+          [CREATED, CONFIRMED, FINISHED],
+          [CREATED, CONFIRMED],
+        ],
+        'Confirmed twice': [
+          [CREATED, CONFIRMED],
+          [CREATED, CONFIRMED],
+        ],
+      };
+      for (const [name, statuses] of Object.entries(contracts)) {
+        const company = await createCompany({ name });
+        for (const s of statuses) await createContractWithStatuses(company, s);
+      }
+
+      const { rows } = await download();
+
+      const names = rows.slice(1, -1).map((row) => row.split('\t')[0]);
+      expect(names).toEqual(['"Confirmed"', '"Confirmed and finished"', '"Confirmed twice"']);
+    });
+
+    it('returns a CSV file with the visiting address', async () => {
+      const company = await createCompany({
+        name: 'Café "Ünited"; B.V.',
+        addressStreet: 'Teststraat 1',
+        addressPostalCode: '5612AZ',
+        addressCity: 'Eindhoven',
+        addressCountry: 'nl',
+        invoiceAddressStreet: 'Postbus 1',
+      });
+      await createContractWithStatuses(company, [CREATED, CONFIRMED]);
+
+      const { headers, rows } = await download([Roles.GENERAL]);
+
+      expect(headers['content-type']).toBe('text/csv; charset=utf-16le');
+      expect(headers['content-disposition']).toContain('filename="company-addresses.csv"');
+      expect(rows).toEqual([
+        '\uFEFF"Company"\t"Street"\t"Postal code"\t"City"\t"Country"',
+        '"Café ""Ünited""; B.V."\t"Teststraat 1"\t"5612AZ"\t"Eindhoven"\t"The Netherlands"',
+        '',
+      ]);
+    });
+
+    it('is not available without a role that can view companies', async () => {
+      const { agent } = await loginAs([Roles.SIGNEE]);
+
+      const signee = await agent.get('/api/company/addresses');
+      const anonymous = await (await anonAgent()).get('/api/company/addresses');
+
+      expect([401, 403]).toContain(signee.status);
+      expect([401, 403]).toContain(anonymous.status);
     });
   });
 

@@ -79,6 +79,22 @@ export class CompanyController extends Controller {
   }
 
   /**
+   * getContractedCompanyAddresses() - download the addresses of all currently contracted companies
+   * @return CSV file with the addresses
+   */
+  @Get('addresses')
+  @Security('local', ['FINANCIAL', 'GENERAL', 'ADMIN', 'AUDIT'])
+  @Response<WrappedApiError>(401)
+  public async getContractedCompanyAddresses(): Promise<Readable> {
+    const csv = await new CompanyService().getContractedCompanyAddresses();
+    const fileName = 'company-addresses.csv';
+
+    this.setHeader('Content-Type', 'text/csv; charset=utf-16le');
+    this.setHeader('Content-Disposition', `attachment; filename="${fileName}"; filename*=UTF-8''${fileName}`);
+    return Readable.from([csv]);
+  }
+
+  /**
    * getAllCompaniesExtensive() - retrieve multiple contracts
    * @param lp List parameters to sort and filter the list
    */
