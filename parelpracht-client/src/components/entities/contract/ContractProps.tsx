@@ -1,9 +1,9 @@
-import { ChangeEvent, Component } from 'react';
-import { connect } from 'react-redux';
-import { Dispatch } from 'redux';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import { Form, Input, TextArea } from 'semantic-ui-react';
 import * as validator from 'validator';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { ActivityType, Contract, ContractParams, Roles } from '../../../clients/server.generated';
 import { createSingle, deleteSingle, saveSingle } from '../../../stores/single/actionCreators';
 import ResourceStatus from '../../../stores/resourceStatus';
@@ -14,29 +14,19 @@ import PropsButtons from '../../PropsButtons';
 import { SingleEntities } from '../../../stores/single/single';
 import { getSingle } from '../../../stores/single/selectors';
 import UserSelector from '../user/UserSelector';
-import { TransientAlert } from '../../../stores/alerts/actions';
 import { showTransientAlert } from '../../../stores/alerts/actionCreators';
 import { formatDocumentIdTitle } from '../../../helpers/documents';
 import AuthorizationComponent from '../../AuthorizationComponent';
-import { WithRouter, withRouter } from '../../../WithRouter';
 
-interface Props extends WithTranslation, WithRouter {
+interface Props {
   create?: boolean;
   companyPredefined?: boolean;
   onCancel?: () => void;
 
   contract: Contract;
-  status: ResourceStatus;
-
-  saveContract: (id: number, contract: ContractParams) => void;
-  createContract: (contract: ContractParams) => void;
-  deleteContract: (id: number) => void;
-  showTransientAlert: (alert: TransientAlert) => void;
 }
 
-interface State {
-  editing: boolean;
-
+interface FormState {
   title: string;
   comments: string;
   contactSelection: number;
@@ -44,95 +34,97 @@ interface State {
   assignedToSelection?: number;
 }
 
-class ContractProps extends Component<Props, State> {
-  static defaultProps = {
-    create: undefined,
-    companyPredefined: undefined,
-    onCancel: undefined,
-  };
+const extractFormState = (contract: Contract): FormState => ({
+  title: contract.title,
+  companySelection: contract.companyId,
+  contactSelection: contract.contactId,
+  comments: contract.comments ?? '',
+  assignedToSelection: contract.assignedToId,
+});
 
-  public constructor(props: Props) {
-    super(props);
+function ContractProps({ create, companyPredefined, onCancel, contract }: Props) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
 
-    this.state = {
-      editing: props.create ?? false,
-      ...this.extractState(props),
-    };
-  }
+  const status = useSelector((state: RootState) => getSingle<Contract>(state, SingleEntities.Contract).status);
 
-  componentDidUpdate(prevProps: Props) {
-    if (prevProps.status === ResourceStatus.SAVING && this.props.status === ResourceStatus.FETCHED) {
-      this.setState({ editing: false });
-      this.props.showTransientAlert({
-        title: 'Success',
-        message: `Properties of ${formatDocumentIdTitle(
-          this.props.contract.id,
-          this.props.contract.title,
-          SingleEntities.Contract,
-        )} successfully updated.`,
-        type: 'success',
-        displayTimeInMs: 3000,
-      });
+  const [editing, setEditing] = useState<boolean>(create ?? false);
+  const [formState, setFormState] = useState<FormState>(() => extractFormState(contract));
+  const prevStatusRef = useRef(status);
+
+  useEffect(() => {
+    if (prevStatusRef.current === ResourceStatus.SAVING && status === ResourceStatus.FETCHED) {
+      setEditing(false);
+      dispatch(
+        showTransientAlert({
+          title: 'Success',
+          message: `Properties of ${formatDocumentIdTitle(
+            contract.id,
+            contract.title,
+            SingleEntities.Contract,
+          )} successfully updated.`,
+          type: 'success',
+          displayTimeInMs: 3000,
+        }),
+      );
     }
-  }
+    prevStatusRef.current = status;
+  }, [status, contract.id, contract.title, dispatch]);
 
-  extractState = (props: Props) => {
-    const { contract } = props;
-    return {
-      title: contract.title,
-      companySelection: contract.companyId,
-      contactSelection: contract.contactId,
-      comments: contract.comments ?? '',
-      assignedToSelection: contract.assignedToId,
-    };
+  const updateFormState = (updatedValues: Partial<FormState>) => {
+    setFormState((prev) => ({
+      ...prev,
+      ...updatedValues,
+    }));
   };
 
-  toParams = (): ContractParams => {
+  const toParams = (): ContractParams => {
     return new ContractParams({
-      title: this.state.title,
-      companyId: this.state.companySelection,
-      contactId: this.state.contactSelection,
-      comments: this.state.comments,
-      assignedToId: this.state.assignedToSelection,
+      title: formState.title,
+      companyId: formState.companySelection,
+      contactId: formState.contactSelection,
+      comments: formState.comments,
+      assignedToId: formState.assignedToSelection,
     });
   };
 
-  edit = () => {
-    this.setState({ editing: true, ...this.extractState(this.props) });
+  const edit = () => {
+    setEditing(true);
+    setFormState(extractFormState(contract));
   };
 
-  cancel = () => {
-    if (!this.props.create) {
-      this.setState({ editing: false, ...this.extractState(this.props) });
-    } else if (this.props.onCancel) {
-      this.props.onCancel();
+  const cancel = () => {
+    if (!create) {
+      setEditing(false);
+      setFormState(extractFormState(contract));
+    } else if (onCancel) {
+      onCancel();
     }
   };
 
-  save = () => {
-    if (this.props.create) {
-      this.props.createContract(this.toParams());
+  const save = () => {
+    if (create) {
+      dispatch(createSingle(SingleEntities.Contract, toParams()));
     } else {
-      this.props.saveContract(this.props.contract.id, this.toParams());
+      dispatch(saveSingle(SingleEntities.Contract, contract.id, toParams()));
     }
   };
 
-  remove = () => {
-    if (!this.props.create) {
-      const { navigate } = this.props.router;
+  const remove = () => {
+    if (!create) {
       navigate('/contract');
-      this.props.deleteContract(this.props.contract.id);
+      dispatch(deleteSingle(SingleEntities.Contract, contract.id));
     }
   };
 
-  propsHaveErrors = (): boolean => {
-    const { title, companySelection, contactSelection } = this.state;
+  const { title, companySelection, contactSelection, assignedToSelection, comments } = formState;
+
+  const propsHaveErrors = (): boolean => {
     return validator.isEmpty(title) || companySelection < 0 || contactSelection < 0;
   };
 
-  deleteButtonActive = () => {
-    const { create, contract } = this.props;
-
+  const deleteButtonActive = () => {
     // If we create a contract, do not show the button
     if (create) {
       return undefined;
@@ -145,118 +137,100 @@ class ContractProps extends Component<Props, State> {
     );
   };
 
-  render() {
-    const { t } = this.props;
-    const { editing, title, companySelection, contactSelection, assignedToSelection, comments } = this.state;
+  return (
+    <>
+      <h2>
+        {create ? t('pages.contract.newContract') : t('entities.details')}
 
-    return (
-      <>
-        <h2>
-          {this.props.create ? t('pages.contract.newContract') : t('entities.details')}
+        <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN]} notFound={false}>
+          <PropsButtons
+            editing={editing}
+            canEdit
+            canDelete={deleteButtonActive()}
+            canSave={!propsHaveErrors()}
+            entity={SingleEntities.Contract}
+            status={status}
+            cancel={cancel}
+            edit={edit}
+            save={save}
+            remove={remove}
+          />
+        </AuthorizationComponent>
+      </h2>
 
-          <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN]} notFound={false}>
-            <PropsButtons
-              editing={editing}
-              canEdit
-              canDelete={this.deleteButtonActive()}
-              canSave={!this.propsHaveErrors()}
-              entity={SingleEntities.Contract}
-              status={this.props.status}
-              cancel={this.cancel}
-              edit={this.edit}
-              save={this.save}
-              remove={this.remove}
-            />
-          </AuthorizationComponent>
-        </h2>
-
-        <Form style={{ marginTop: '2em' }}>
-          <Form.Group widths="equal">
-            <Form.Field
-              disabled={!editing}
-              required
-              id="form-input-title"
-              fluid
-              control={Input}
-              label={t('entities.contract.props.title')}
-              value={title}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                this.setState({
-                  title: e.target.value,
-                })
-              }
-              error={validator.isEmpty(title)}
-            />
-            <Form.Field disabled={!editing}>
-              <label htmlFor="form-assigned-to-selector">{t('entities.generalProps.assignedTo')}</label>
-              <UserSelector
-                id="form-assigned-to-selector"
-                value={assignedToSelection}
-                onChange={(val: number | '') =>
-                  this.setState({
-                    assignedToSelection: val === '' ? undefined : val,
-                  })
-                }
-                clearable
-                role={Roles.GENERAL}
-              />
-            </Form.Field>
-          </Form.Group>
-          <Form.Field disabled={!this.props.create} required>
-            <label htmlFor="form-company-selector">{t('entity.company')}</label>
-            <CompanySelector
-              id="form-company-selector"
-              disabled={this.props.companyPredefined}
-              value={companySelection}
-              onChange={(val: number) =>
-                this.setState({
-                  companySelection: val,
-                })
-              }
-            />
-          </Form.Field>
-          <Form.Field disabled={!editing} required>
-            <label htmlFor="form-contact-selector">{t('entity.contact')}</label>
-            <ContactSelector
-              id="form-contact-selector"
-              // disabled={editing && (companySelection === -1)}
-              companyId={companySelection}
-              value={contactSelection}
-              onChange={(val: number) =>
-                this.setState({
-                  contactSelection: val,
+      <Form style={{ marginTop: '2em' }}>
+        <Form.Group widths="equal">
+          <Form.Field
+            disabled={!editing}
+            required
+            id="form-input-title"
+            fluid
+            control={Input}
+            label={t('entities.contract.props.title')}
+            value={title}
+            onChange={(e: ChangeEvent<HTMLInputElement>) =>
+              updateFormState({
+                title: e.target.value,
+              })
+            }
+            error={validator.isEmpty(title)}
+          />
+          <Form.Field disabled={!editing}>
+            <label htmlFor="form-assigned-to-selector">{t('entities.generalProps.assignedTo')}</label>
+            <UserSelector
+              id="form-assigned-to-selector"
+              value={assignedToSelection}
+              onChange={(val: number | '') =>
+                updateFormState({
+                  assignedToSelection: val === '' ? undefined : val,
                 })
               }
               clearable
-              placeholder={t('entity.contact')}
+              role={Roles.GENERAL}
             />
           </Form.Field>
-          <Form.Field disabled={!editing}>
-            <label htmlFor="form-input-comments">{t('entities.generalProps.comments')}</label>
-            <TextArea
-              id="form-input-comments"
-              value={comments}
-              onChange={(e) => this.setState({ comments: e.target.value })}
-              placeholder={t('entities.generalProps.commentsDescription')}
-            />
-          </Form.Field>
-        </Form>
-      </>
-    );
-  }
+        </Form.Group>
+        <Form.Field disabled={!create} required>
+          <label htmlFor="form-company-selector">{t('entity.company')}</label>
+          <CompanySelector
+            id="form-company-selector"
+            disabled={companyPredefined}
+            value={companySelection}
+            onChange={(val: number) =>
+              updateFormState({
+                companySelection: val,
+              })
+            }
+          />
+        </Form.Field>
+        <Form.Field disabled={!editing} required>
+          <label htmlFor="form-contact-selector">{t('entity.contact')}</label>
+          <ContactSelector
+            id="form-contact-selector"
+            // disabled={editing && (companySelection === -1)}
+            companyId={companySelection}
+            value={contactSelection}
+            onChange={(val: number) =>
+              updateFormState({
+                contactSelection: val,
+              })
+            }
+            clearable
+            placeholder={t('entity.contact')}
+          />
+        </Form.Field>
+        <Form.Field disabled={!editing}>
+          <label htmlFor="form-input-comments">{t('entities.generalProps.comments')}</label>
+          <TextArea
+            id="form-input-comments"
+            value={comments}
+            onChange={(e) => updateFormState({ comments: e.target.value })}
+            placeholder={t('entities.generalProps.commentsDescription')}
+          />
+        </Form.Field>
+      </Form>
+    </>
+  );
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    status: getSingle<Contract>(state, SingleEntities.Contract).status,
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  saveContract: (id: number, contract: ContractParams) => dispatch(saveSingle(SingleEntities.Contract, id, contract)),
-  createContract: (contract: ContractParams) => dispatch(createSingle(SingleEntities.Contract, contract)),
-  deleteContract: (id: number) => dispatch(deleteSingle(SingleEntities.Contract, id)),
-  showTransientAlert: (alert: TransientAlert) => dispatch(showTransientAlert(alert)),
-});
-
-export default withTranslation()(withRouter(connect(mapStateToProps, mapDispatchToProps)(ContractProps)));
+export default ContractProps;

@@ -1,123 +1,104 @@
-import { Component } from 'react';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Loader, Table } from 'semantic-ui-react';
 import { Client, PaginationParams, Product, ProductInstance } from '../../../clients/server.generated';
 import TablePagination from '../../TablePagination';
 import ContractCompactRow from './ContractCompactRow';
 
-interface Props extends WithTranslation {
+interface Props {
   product: Product;
 }
 
-interface State {
-  productInstances: ProductInstance[];
-  countTotal: number;
-  loading: boolean;
+function ContractCompactTable({ product }: Props) {
+  const { t } = useTranslation();
+  const [productInstances, setProductInstances] = useState<ProductInstance[]>([]);
+  const [countTotal, setCountTotal] = useState<number>(0);
+  const [skip, setSkip] = useState<number>(0);
+  const [take, setTakeState] = useState<number>(20);
+  const [loading, setLoading] = useState<boolean>(false);
 
-  skip: number;
-  take: number;
-}
-
-class ContractCompactTable extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      productInstances: [],
-      countTotal: 0,
-      skip: 0,
-      take: 20,
-      loading: false,
-    };
-  }
-
-  componentDidMount() {
-    const { skip, take } = this.state;
-    this.getProductAttributes(skip, take).catch(console.error);
-  }
-
-  async getProductAttributes(skip: number, take: number) {
-    const { product } = this.props;
-    this.setState({ loading: true });
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
     const client = new Client();
 
-    const productInstances = await client.getProductContracts(product.id, {
-      skip,
-      take,
-    } as PaginationParams);
+    client
+      .getProductContracts(product.id, {
+        skip,
+        take,
+      } as PaginationParams)
+      .then((result) => {
+        if (!cancelled) {
+          setProductInstances(result.list);
+          setCountTotal(result.count);
+          setLoading(false);
+        }
+      })
+      .catch(console.error);
 
-    this.setState({
-      productInstances: productInstances.list,
-      countTotal: productInstances.count,
-      skip,
-      take,
-      loading: false,
-    });
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id, skip, take]);
 
-  nextPage = async () => {
-    const { skip, take, countTotal } = this.state;
+  const nextPage = () => {
     if (skip + take < countTotal) {
-      await this.getProductAttributes(skip + take, take);
+      setSkip(skip + take);
     }
   };
 
-  prevPage = async () => {
-    const { skip, take } = this.state;
+  const prevPage = () => {
     if (skip > 0) {
-      await this.getProductAttributes(Math.max(skip - take, 0), take);
+      setSkip(Math.max(skip - take, 0));
     }
   };
 
-  setTake = async (take: number) => {
-    await this.getProductAttributes(0, take);
+  const setTake = (newTake: number) => {
+    setSkip(0);
+    setTakeState(newTake);
   };
 
-  render() {
-    const { productInstances, countTotal, skip, take, loading } = this.state;
-    const { t } = this.props;
-
-    let contractList;
-    if (productInstances.length === 0) {
-      contractList = <h4>{t('entities.product.noContract')}</h4>;
-    } else {
-      contractList = (
-        <>
-          <Table striped compact unstackable>
-            <Table.Header>
-              <Table.Row>
-                <Table.HeaderCell>{t('entities.contract.props.title')}</Table.HeaderCell>
-                <Table.HeaderCell>{t('entity.company')}</Table.HeaderCell>
-                <Table.HeaderCell>{t('entities.generalProps.status')}</Table.HeaderCell>
-                <Table.HeaderCell>{t('entities.generalProps.lastUpdate')}</Table.HeaderCell>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {productInstances.map((p) => (
-                <ContractCompactRow key={p.id} contract={p.contract} />
-              ))}
-            </Table.Body>
-          </Table>
-          <TablePagination
-            countTotal={countTotal}
-            countFetched={productInstances.length}
-            skip={skip}
-            take={take}
-            nextPage={this.nextPage}
-            prevPage={this.prevPage}
-            setTake={this.setTake}
-          />
-        </>
-      );
-    }
-
-    return (
+  let contractList;
+  if (productInstances.length === 0) {
+    contractList = <h4>{t('entities.product.noContract')}</h4>;
+  } else {
+    contractList = (
       <>
-        <h3>{t('entity.contracts')}</h3>
-        <Loader active={loading} />
-        {contractList}
+        <Table striped compact unstackable>
+          <Table.Header>
+            <Table.Row>
+              <Table.HeaderCell>{t('entities.contract.props.title')}</Table.HeaderCell>
+              <Table.HeaderCell>{t('entity.company')}</Table.HeaderCell>
+              <Table.HeaderCell>{t('entities.generalProps.status')}</Table.HeaderCell>
+              <Table.HeaderCell>{t('entities.generalProps.lastUpdate')}</Table.HeaderCell>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {productInstances.map((p) => (
+              <ContractCompactRow key={p.id} contract={p.contract} />
+            ))}
+          </Table.Body>
+        </Table>
+        <TablePagination
+          countTotal={countTotal}
+          countFetched={productInstances.length}
+          skip={skip}
+          take={take}
+          nextPage={nextPage}
+          prevPage={prevPage}
+          setTake={setTake}
+        />
       </>
     );
   }
+
+  return (
+    <>
+      <h3>{t('entity.contracts')}</h3>
+      <Loader active={loading} />
+      {contractList}
+    </>
+  );
 }
 
-export default withTranslation()(ContractCompactTable);
+export default ContractCompactTable;

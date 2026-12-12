@@ -1,58 +1,48 @@
-import { Component } from 'react';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { TabPane } from 'semantic-ui-react';
 import { Client, Company, ContractedProductsAnalysis } from '../../../clients/server.generated';
 import CategoryLineChart from '../../chart/CategoryLineChart';
 
-interface Props extends WithTranslation {
+interface Props {
   company: Company;
 }
 
-interface State {
-  data?: ContractedProductsAnalysis;
-  loading: boolean;
-}
+function CompanyContractedProductsChart({ company }: Props) {
+  const { t } = useTranslation();
+  const [data, setData] = useState<ContractedProductsAnalysis | undefined>(undefined);
+  const [loading, setLoading] = useState<boolean>(true);
 
-class CompanyContractedProductsChart extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      data: undefined,
-      loading: true,
-    };
-  }
-
-  componentDidMount() {
-    const { company } = this.props;
+  useEffect(() => {
+    let cancelled = false;
     const client = new Client();
     client
       .getCompanyStatistics(company.id)
-      .then((data) => {
-        this.setState({
-          data,
-          loading: false,
-        });
+      .then((result) => {
+        if (!cancelled) {
+          setData(result);
+          setLoading(false);
+        }
       })
       .catch(console.error);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [company.id]);
+
+  if (data === undefined) {
+    return <TabPane loading={loading} />;
   }
 
-  render() {
-    const { data, loading } = this.state;
-    const { t } = this.props;
-
-    if (data === undefined) {
-      return <TabPane loading={loading} />;
-    }
-
-    return (
-      <TabPane loading={loading}>
-        <CategoryLineChart data={data.categories} labels={data.labels || []} />
-        <p style={{ textAlign: 'center', fontStyle: 'italic', marginTop: '0.5em' }}>
-          {t('entities.product.warningFinancialYear')}
-        </p>
-      </TabPane>
-    );
-  }
+  return (
+    <TabPane loading={loading}>
+      <CategoryLineChart data={data.categories} labels={data.labels || []} />
+      <p style={{ textAlign: 'center', fontStyle: 'italic', marginTop: '0.5em' }}>
+        {t('entities.product.warningFinancialYear')}
+      </p>
+    </TabPane>
+  );
 }
 
-export default withTranslation()(CompanyContractedProductsChart);
+export default CompanyContractedProductsChart;
