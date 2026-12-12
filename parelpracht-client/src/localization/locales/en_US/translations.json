@@ -488,8 +488,10 @@
       "filters": {
         "allCategories": "All categories",
         "confirmedDate": "Confirmed between",
+        "hide": "Hide filters",
         "invoiceDate": "Invoiced between",
-        "periodPlaceholder": "Select a period"
+        "periodPlaceholder": "Select a period",
+        "show": "Show filters"
       },
       "header": "Insights",
       "notInvoiced": "Not invoiced",

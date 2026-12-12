@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Button, Grid, Input } from 'semantic-ui-react';
 import TimeAgo from 'javascript-time-ago';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,7 @@ interface Props {
   setSearch: (search: string) => void;
 
   bottomLine?: string;
+  extraButton?: ReactNode;
 }
 
 function TableControls(props: Props) {
@@ -50,6 +51,7 @@ function TableControls(props: Props) {
           loading={props.status === ResourceStatus.FETCHING}
           title={t('pages.tables.header.refresh')}
         />
+        {props.extraButton}
 
         <Input
           style={{ float: 'right' }}

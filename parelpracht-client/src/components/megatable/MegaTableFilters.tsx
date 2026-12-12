@@ -11,17 +11,21 @@ import { getFilter } from '../../stores/tables/selectors';
 import { Tables } from '../../stores/tables/tables';
 import DateRangeFilter from '../tablefilters/DateRangeFilter';
 
-interface Props {
+interface SelfProps {
+  open: boolean;
+}
+
+interface Props extends SelfProps {
   categories: CategorySummary[];
   selectedCategories: number[];
   setCategories: (ids: number[]) => void;
 }
 
-function MegaTableFilters({ categories, selectedCategories, setCategories }: Props) {
+function MegaTableFilters({ open, categories, selectedCategories, setCategories }: Props) {
   const { t } = useTranslation();
 
   return (
-    <Form style={{ marginTop: '1em' }}>
+    <Form id="insights-filters" style={{ marginTop: '1em', display: open ? undefined : 'none' }}>
       <Form.Group widths="equal">
         <Form.Field>
           <label htmlFor="insights-filter-category">{t('entity.productcategory')}</label>

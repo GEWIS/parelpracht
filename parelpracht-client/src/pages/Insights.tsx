@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Container, Grid, Header, Icon, Segment } from 'semantic-ui-react';
 import { useTranslation } from 'react-i18next';
 import ContractTableExtensive from '../components/megatable/MegaTable';
@@ -10,6 +10,7 @@ import { withRouter } from '../WithRouter';
 function Insights() {
   const { t } = useTranslation();
   const { setTitle } = useTitle();
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     setTitle(t('entity.insights'));
@@ -32,8 +33,11 @@ function Insights() {
             <Grid.Column />
           </Grid>
 
-          <ContractTableExtensiveControls />
-          <MegaTableFilters />
+          <ContractTableExtensiveControls
+            filtersOpen={filtersOpen}
+            toggleFilters={() => setFiltersOpen(!filtersOpen)}
+          />
+          <MegaTableFilters open={filtersOpen} />
         </Container>
       </Segment>
       <Container style={{ marginTop: '20px' }}>
