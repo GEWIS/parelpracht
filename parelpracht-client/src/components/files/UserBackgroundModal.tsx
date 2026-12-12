@@ -1,62 +1,45 @@
-import { Component, ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { Button, Icon, Image, Input, Modal } from 'semantic-ui-react';
-import { connect } from 'react-redux';
-import { Dispatch } from 'redux';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { FilesClient } from '../../clients/filesClient';
-import { Client, User } from '../../clients/server.generated';
+import { Client } from '../../clients/server.generated';
 import { SingleEntities } from '../../stores/single/single';
 import { RootState } from '../../stores/store';
 import { authFetchProfile } from '../../stores/auth/actionCreators';
 import UserBackground from '../entities/user/UserBackground';
 
-interface Props extends WithTranslation {
+interface Props {
   entity: SingleEntities;
   entityId: number;
   entityName: string;
   fileName: string;
   fetchEntity: (entityId: number) => void;
   adminView: boolean;
-
-  loggedInUser?: User;
-  fetchAuthProfile: () => void;
 }
 
-interface State {
-  open: boolean;
-}
+function UserBackgroundModal({ entity, entityId, entityName, fileName, fetchEntity, adminView }: Props) {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const loggedInUser = useSelector((state: RootState) => state.auth.profile);
+  const [open, setOpen] = useState<boolean>(false);
 
-class UserBackgroundModal extends Component<Props, State> {
-  static defaultProps = {
-    loggedInUser: undefined,
-  };
-
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      open: false,
-    };
-  }
-
-  updateAuthedUser = () => {
-    const { entity, entityId, loggedInUser, fetchAuthProfile } = this.props;
-
+  const updateAuthedUser = () => {
     if (entity === SingleEntities.User && entityId === loggedInUser!.id) {
-      fetchAuthProfile();
+      dispatch(authFetchProfile());
     }
   };
 
-  openModal = () => {
-    this.setState({ open: true });
+  const openModal = () => {
+    setOpen(true);
   };
 
-  closeModal = () => {
-    this.setState({ open: false });
+  const closeModal = () => {
+    setOpen(false);
   };
 
-  updateImage = async (fileData: Blob) => {
+  const updateImage = async (fileData: Blob) => {
     const client = new FilesClient();
-    const { entityId, entity, fetchEntity } = this.props;
     const formData = new FormData();
     formData.append('file', fileData);
     const result = await client.uploadBackground(entityId, formData, entity);
@@ -64,26 +47,22 @@ class UserBackgroundModal extends Component<Props, State> {
       fetchEntity(entityId);
     }
 
-    this.updateAuthedUser();
-    this.closeModal();
+    updateAuthedUser();
+    closeModal();
   };
 
-  removeImage = async () => {
-    const { entityId, fetchEntity } = this.props;
+  const removeImage = async () => {
     const client = new Client();
     const result = await client.deleteUserBackground(entityId);
     if (result) {
       fetchEntity(entityId);
     }
 
-    this.updateAuthedUser();
-    this.closeModal();
+    updateAuthedUser();
+    closeModal();
   };
 
-  public renderUserBackground(): ReactNode {
-    const { entityName, entityId, fileName, adminView, t } = this.props;
-
-    const { open } = this.state;
+  const renderUserBackground = (): ReactNode => {
     const image =
       fileName === '' ? (
         <Button primary disabled={adminView}>
@@ -113,7 +92,7 @@ class UserBackgroundModal extends Component<Props, State> {
           color="red"
           floated="left"
           onClick={() => {
-            this.removeImage().catch(console.error);
+            removeImage().catch(console.error);
           }}
         >
           <Icon name="trash" />
@@ -130,7 +109,7 @@ class UserBackgroundModal extends Component<Props, State> {
           type="file"
           id={`form-file-${entityId}-file`}
           onChange={(e) => {
-            this.updateImage(e.target.files![0]).catch(console.error);
+            updateImage(e.target.files![0]).catch(console.error);
           }}
           style={{ width: '80%' }}
         />
@@ -138,7 +117,7 @@ class UserBackgroundModal extends Component<Props, State> {
     );
 
     return (
-      <Modal onClose={() => this.closeModal()} onOpen={() => this.openModal()} open={open} size="small" trigger={image}>
+      <Modal onClose={() => closeModal()} onOpen={() => openModal()} open={open} size="small" trigger={image}>
         <Modal.Header>{t('pages.user.background.modalHeader', { name: entityName })}</Modal.Header>
         <Modal.Content image>
           {imageModal}
@@ -146,31 +125,18 @@ class UserBackgroundModal extends Component<Props, State> {
         </Modal.Content>
         <Modal.Actions>
           {deleteButton}
-          <Button onClick={() => this.closeModal()}>{t('pages.user.background.cancel')}</Button>
+          <Button onClick={() => closeModal()}>{t('pages.user.background.cancel')}</Button>
         </Modal.Actions>
       </Modal>
     );
-  }
+  };
 
-  public render() {
-    const { entity } = this.props;
-    switch (entity) {
-      case SingleEntities.User:
-        return this.renderUserBackground();
-      default:
-        throw new Error(`Entity ${entity} does not support backgrounds`);
-    }
+  switch (entity) {
+    case SingleEntities.User:
+      return renderUserBackground();
+    default:
+      throw new Error(`Entity ${entity} does not support backgrounds`);
   }
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    loggedInUser: state.auth.profile,
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  fetchAuthProfile: () => dispatch(authFetchProfile()),
-});
-
-export default withTranslation()(connect(mapStateToProps, mapDispatchToProps)(UserBackgroundModal));
+export default UserBackgroundModal;
