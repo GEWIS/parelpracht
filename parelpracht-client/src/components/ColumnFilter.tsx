@@ -1,7 +1,7 @@
 import { MouseEvent, useState } from 'react';
 import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
-import { Button, Dropdown, DropdownItemProps, Modal } from 'semantic-ui-react';
+import { Button, Dropdown, DropdownItemProps, DropdownProps, Modal } from 'semantic-ui-react';
 import { RootState } from '../stores/store';
 import { fetchTable, setFilterTable } from '../stores/tables/actionCreators';
 import { getFilter, isFilterOn } from '../stores/tables/selectors';
@@ -78,9 +78,7 @@ function ColumnFilter({
           button
           clearable
           fluid
-          value={
-            (multiple && !Array.isArray(filter.values) ? filter.values : filter.values[0]) as number | string | boolean
-          }
+          value={(multiple ? filter.values : filter.values[0]) as DropdownProps['value']}
           onChange={(_, data) => {
             if (multiple) {
               setFilter(data.value as string[]);

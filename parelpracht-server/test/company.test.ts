@@ -1,12 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { loginAs, anonAgent } from './agent';
+import { getDataSource } from './db';
 import { createCompany } from './factories/company';
 import { createContact } from './factories/contact';
 import { addContractStatus, addProductInstance, addProductInstanceStatus, createContract } from './factories/contract';
+import { createInvoice } from './factories/invoice';
 import type { Company } from '../src/entity/Company';
+import { ContractActivity } from '../src/entity/activity/ContractActivity';
+import { ProductInstanceActivity } from '../src/entity/activity/ProductInstanceActivity';
+import { ActivityType } from '../src/entity/enums/ActivityType';
 import { Roles } from '../src/entity/enums/Roles';
 import { CompanyStatus } from '../src/entity/enums/CompanyStatus';
 import { ContractStatus } from '../src/entity/enums/ContractStatus';
+import { ProductInstanceStatus } from '../src/entity/enums/ProductActivityStatus';
 import type { CompanyParams } from '../src/services/CompanyService';
 
 function companyPayload(overrides: Partial<CompanyParams> = {}): CompanyParams {
@@ -65,6 +71,23 @@ describe('CompanyController', () => {
   describe('POST /api/company/extensive (insights)', () => {
     const sorting = { column: 'companyName', direction: 'ASC' };
     const names = (res: { body: { list: { name: string }[] } }) => res.body.list.map(({ name }) => name);
+
+    async function createInstance(startDate?: string) {
+      const ds = await getDataSource();
+      const { contract, company, user } = await createContract();
+      const invoiceId = startDate
+        ? (await createInvoice({ company, createdBy: user, overrides: { startDate: new Date(startDate) } })).invoice.id
+        : undefined;
+      const instance = await addProductInstance(contract.id, { invoiceId });
+      const status = { type: ActivityType.STATUS, descriptionDutch: '', descriptionEnglish: '', createdById: user.id };
+      await ds
+        .getRepository(ContractActivity)
+        .save({ ...status, contractId: contract.id, subType: ContractStatus.CONFIRMED });
+      await ds
+        .getRepository(ProductInstanceActivity)
+        .save({ ...status, productInstanceId: instance.id, subType: ProductInstanceStatus.DELIVERED });
+      return company.id;
+    }
 
     it('returns every company exactly once across pages', async () => {
       await createCompanyWithContract('Alpha Co');
@@ -138,6 +161,49 @@ describe('CompanyController', () => {
 
       expect(res.body.count).toBe(1);
       expect(names(res)).toEqual(['Beta Co']);
+    });
+
+    it.each([
+      { name: 'one financial year', values: [2025], expected: ['2025'] },
+      { name: 'multiple financial years', values: [2025, 2026], expected: ['2025', '2026'] },
+      { name: 'not invoiced', values: [-1], expected: ['none'] },
+      { name: 'not invoiced or a financial year', values: [-1, 2025], expected: ['2025', 'none'] },
+    ])('filters on $name', async ({ values, expected }) => {
+      const companies: Record<string, number> = {
+        '2025': await createInstance('2025-03-01'),
+        '2026': await createInstance('2025-09-01'),
+        none: await createInstance(),
+      };
+      const { agent } = await loginAs();
+
+      const res = await agent
+        .post('/api/company/extensive')
+        .send({
+          sorting: { column: 'companyName', direction: 'ASC' },
+          skip: 0,
+          take: 100,
+          filters: [{ column: 'invoiced', values }],
+        })
+        .expect(200);
+
+      const expectedIds = expected.map((key) => companies[key]).sort();
+      expect(res.body.list.map((c: { id: number }) => c.id).sort()).toEqual(expectedIds);
+      expect(res.body.count).toBe(expected.length);
+      expect(res.body.extra.nrOfProducts).toBe(expected.length);
+    });
+
+    it.each(['invoiced', 'companyId', 'productId'])('rejects non-numeric values for %s', async (column) => {
+      const { agent } = await loginAs();
+
+      await agent
+        .post('/api/company/extensive')
+        .send({
+          sorting: { column: 'companyName', direction: 'ASC' },
+          skip: 0,
+          take: 100,
+          filters: [{ column, values: ["2025') OR ('1' = '1"] }],
+        })
+        .expect(400);
     });
   });
 

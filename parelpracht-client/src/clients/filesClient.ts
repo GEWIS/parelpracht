@@ -59,14 +59,8 @@ export class FilesClient {
       });
     }
 
-    let filename = '';
-    if (headers['content-disposition'] && headers['content-disposition'].indexOf('attachment') !== -1) {
-      const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
-      const matches = filenameRegex.exec(headers['content-disposition']);
-      if (matches != null && matches[1]) {
-        filename = matches[1].replace(/['"]/g, '');
-      }
-    }
+    const encodedName = /filename\*=UTF-8''([^;\s]+)/i.exec(headers['content-disposition'] ?? '')?.[1];
+    const filename = encodedName ? decodeURIComponent(encodedName) : '';
 
     if (status === 200) {
       FileSaver.saveAs(await response.blob(), filename);

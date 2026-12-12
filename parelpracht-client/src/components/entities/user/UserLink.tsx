@@ -1,6 +1,7 @@
 import { connect } from 'react-redux';
 import { NavLink } from 'react-router-dom';
 import { Icon } from 'semantic-ui-react';
+import { canViewUser } from '../../../stores/auth/selectors';
 import { getUserAvatar, getUserName } from '../../../stores/user/selectors';
 import { RootState } from '../../../stores/store';
 import UserAvatar from './UserAvatar';
@@ -10,13 +11,14 @@ interface Props {
 
   userName: string;
   avatarUrl: string;
+  canView: boolean;
 }
 
 function UserLink(props: Props) {
-  const { id, userName, avatarUrl } = props;
+  const { id, userName, avatarUrl, canView } = props;
   // the avatarUrl is an empty string if the user does not have an avatar
-  return (
-    <NavLink to={`/user/${id}`}>
+  const content = (
+    <>
       {avatarUrl === '' ? (
         <Icon name="user" />
       ) : (
@@ -28,13 +30,16 @@ function UserLink(props: Props) {
         />
       )}
       {userName}
-    </NavLink>
+    </>
   );
+
+  return canView ? <NavLink to={`/user/${id}`}>{content}</NavLink> : <span>{content}</span>;
 }
 const mapStateToProps = (state: RootState, props: { id: number }) => {
   return {
     userName: getUserName(state, props.id),
     avatarUrl: getUserAvatar(state, props.id),
+    canView: canViewUser(state, props.id),
   };
 };
 
