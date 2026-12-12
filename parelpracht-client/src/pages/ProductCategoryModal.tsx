@@ -15,6 +15,7 @@ import { TransientAlert } from '../stores/alerts/actions';
 import { showTransientAlert } from '../stores/alerts/actionCreators';
 import ProductCategoryProps from '../components/entities/productcategories/ProductCategoryProps';
 import { TitleContext } from '../components/TitleContext';
+import { closeModal } from '../helpers/navigation';
 import { withRouter, WithRouter } from '../WithRouter';
 
 interface Props extends WithTranslation, WithRouter {
@@ -79,7 +80,7 @@ class ProductCategoryModal extends Component<Props> {
 
   close = () => {
     const { navigate } = this.props.router;
-    navigate(-1);
+    closeModal(navigate, '/category');
   };
 
   public render() {

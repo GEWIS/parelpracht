@@ -14,6 +14,7 @@ import { clearSingle } from '../stores/single/actionCreators';
 import { TransientAlert } from '../stores/alerts/actions';
 import { showTransientAlert } from '../stores/alerts/actionCreators';
 import { TitleContext } from '../components/TitleContext';
+import { closeModal } from '../helpers/navigation';
 import { withRouter, WithRouter } from '../WithRouter';
 
 interface Props extends WithTranslation, WithRouter {
@@ -45,7 +46,7 @@ class ProductCreatePage extends Component<Props> {
 
   close = () => {
     const { navigate } = this.props.router;
-    navigate(-1);
+    closeModal(navigate, '/product');
   };
 
   public render() {
