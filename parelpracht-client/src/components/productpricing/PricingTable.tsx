@@ -37,45 +37,29 @@ class PricingTable extends Component<Props, State> {
   }
 
   updateField = (row: number, index: number, value: string) => {
-    const { pricingData } = this.state;
-    pricingData[row][index] = value;
-    this.setState({ pricingData });
+    this.setState(({ pricingData }) => ({
+      pricingData: pricingData.map((r, i) => (i === row ? r.map((cell, j) => (j === index ? value : cell)) : r)),
+    }));
   };
 
   addColumn = () => {
-    const { pricingData } = this.state;
-    for (let i = 0; i < pricingData.length; i++) {
-      pricingData[i].push('');
-    }
-    this.setState({ pricingData });
+    this.setState(({ pricingData }) => ({ pricingData: pricingData.map((r) => [...r, '']) }));
   };
 
   removeColumn = (index: number) => {
-    const { pricingData } = this.state;
-    for (let i = 0; i < pricingData.length; i++) {
-      pricingData[i].splice(index, 1);
-    }
-    this.setState({ pricingData });
+    this.setState(({ pricingData }) => ({
+      pricingData: pricingData.map((r) => r.filter((_, i) => i !== index)),
+    }));
   };
 
   addRow = () => {
-    const { pricingData } = this.state;
-    if (pricingData.length === 0) {
-      this.setState({ pricingData: [['']] });
-    } else {
-      const newArray = [];
-      for (let i = 0; i < pricingData[0].length; i++) {
-        newArray.push('');
-      }
-      pricingData.push(newArray);
-      this.setState({ pricingData });
-    }
+    this.setState(({ pricingData }) => ({
+      pricingData: pricingData.length === 0 ? [['']] : [...pricingData, pricingData[0].map(() => '')],
+    }));
   };
 
   removeRow = (index: number) => {
-    const { pricingData } = this.state;
-    pricingData.splice(index, 1);
-    this.setState({ pricingData });
+    this.setState(({ pricingData }) => ({ pricingData: pricingData.filter((_, i) => i !== index) }));
   };
 
   edit = () => {
@@ -99,7 +83,8 @@ class PricingTable extends Component<Props, State> {
   };
 
   cancel = () => {
-    this.setState({ editing: false });
+    const { pricing } = this.props;
+    this.setState({ editing: false, pricingData: pricing.data, description: pricing.description });
   };
 
   remove = () => {
@@ -175,7 +160,7 @@ class PricingTable extends Component<Props, State> {
               if (i === 0) return null;
               return (
                 <PricingRow
-                  key={p.toString()}
+                  key={i}
                   pricing={p}
                   header={false}
                   editing={editing}
@@ -189,8 +174,8 @@ class PricingTable extends Component<Props, State> {
           {editing && pricingData.length > 0 ? (
             <Table.Footer>
               <Table.Row>
-                {pricingData[0].map((p, i) => (
-                  <Table.HeaderCell key={p} style={{ textAlign: 'center' }}>
+                {pricingData[0].map((_, i) => (
+                  <Table.HeaderCell key={i} style={{ textAlign: 'center' }}>
                     <Button negative onClick={() => this.removeColumn(i)} icon="trash" size="tiny" />
                   </Table.HeaderCell>
                 ))}
