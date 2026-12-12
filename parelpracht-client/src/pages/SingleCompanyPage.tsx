@@ -1,9 +1,8 @@
-import { Component } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { NavLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Breadcrumb, Container, Grid, Loader, Segment, Tab, TabPane } from 'semantic-ui-react';
-import { Dispatch } from 'redux';
-import { connect } from 'react-redux';
-import { WithTranslation, withTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { Company, Roles } from '../clients/server.generated';
 import { clearSingle, fetchSingle } from '../stores/single/actionCreators';
 import { RootState } from '../stores/store';
@@ -16,95 +15,38 @@ import { getSingle } from '../stores/single/selectors';
 import { SingleEntities } from '../stores/single/single';
 import ActivitiesList from '../components/activities/ActivitiesList';
 import { GeneralActivity } from '../components/activities/GeneralActivity';
-import { TransientAlert } from '../stores/alerts/actions';
 import { showTransientAlert } from '../stores/alerts/actionCreators';
 import InvoiceList from '../components/entities/invoice/InvoiceList';
 import CompanyContractedProductsChart from '../components/entities/company/CompanyContractedProductsChart';
 import FilesList from '../components/files/FilesList';
 import { authedUserHasRole } from '../stores/auth/selectors';
 import AuthorizationComponent from '../components/AuthorizationComponent';
-import { TitleContext } from '../components/TitleContext';
-import { WithRouter, withRouter } from '../WithRouter';
+import { useTitle } from '../components/TitleContext';
 import NotFound from './NotFound';
 
-interface Props extends WithTranslation, WithRouter {
-  company: Company | undefined;
-  status: ResourceStatus;
+function SingleCompanyPage() {
+  const { t } = useTranslation();
+  const { setTitle } = useTitle();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const params = useParams();
+  const dispatch = useDispatch();
 
-  fetchCompany: (id: number) => void;
-  clearCompany: () => void;
-  showTransientAlert: (alert: TransientAlert) => void;
-  hasRole: (role: Roles) => boolean;
-}
+  const company = useSelector((state: RootState) => getSingle<Company>(state, SingleEntities.Company).data);
+  const status = useSelector((state: RootState) => getSingle<Company>(state, SingleEntities.Company).status);
+  const canViewFilesAndActivities = useSelector(
+    (state: RootState) =>
+      authedUserHasRole(state, Roles.ADMIN) ||
+      authedUserHasRole(state, Roles.GENERAL) ||
+      authedUserHasRole(state, Roles.AUDIT),
+  );
+  const canViewInsights = useSelector(
+    (state: RootState) => authedUserHasRole(state, Roles.ADMIN) || authedUserHasRole(state, Roles.GENERAL),
+  );
 
-interface State {
-  paneIndex: number;
-}
+  const fetchCompany = useCallback((id: number) => dispatch(fetchSingle(SingleEntities.Company, id)), [dispatch]);
 
-class SingleCompanyPage extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    const { location, navigate } = this.props.router;
-
-    const panes = this.getPanes();
-    let { hash } = location;
-    // If there is no hash, do not take the first (#) character
-    if (hash.length > 0) {
-      hash = hash.substr(1);
-    }
-    // Find the corresponding tab that has been selected
-    let index = panes.findIndex((p) => p.menuItem.toLowerCase() === hash.toLowerCase());
-    // If no parameter is given, or a parameter is given that does not exist,
-    // select the first one by default
-    if (index < 0) {
-      index = 0;
-      navigate(`#${panes[0].menuItem.toLowerCase()}`, { replace: true });
-    }
-
-    this.state = {
-      paneIndex: index,
-    };
-  }
-
-  componentDidMount() {
-    const { params } = this.props.router;
-
-    this.props.clearCompany();
-    this.props.fetchCompany(Number(params.companyId));
-  }
-
-  componentDidUpdate(prevProps: Readonly<Props>) {
-    const { company, status, t } = this.props;
-    const { navigate } = this.props.router;
-
-    if (company === undefined) {
-      document.title = t('entity.company');
-    } else {
-      document.title = company.name;
-    }
-
-    if (status === ResourceStatus.EMPTY && prevProps.status === ResourceStatus.DELETING) {
-      navigate('/company');
-      this.props.showTransientAlert({
-        title: 'Success',
-        message: `Company ${prevProps.company?.name} successfully deleted`,
-        type: 'success',
-        displayTimeInMs: 3000,
-      });
-    }
-    if (status === ResourceStatus.FETCHED && prevProps.status === ResourceStatus.SAVING) {
-      this.props.showTransientAlert({
-        title: 'Success',
-        message: `Properties of ${this.props.company?.name} successfully updated.`,
-        type: 'success',
-        displayTimeInMs: 3000,
-      });
-    }
-  }
-
-  getPanes = () => {
-    const { company, fetchCompany, status, hasRole, t } = this.props;
-
+  const getPanes = () => {
     const panes = [
       {
         menuItem: t('entity.contacts'),
@@ -132,7 +74,7 @@ class SingleCompanyPage extends Component<Props, State> {
       },
     ];
 
-    if (hasRole(Roles.ADMIN) || hasRole(Roles.GENERAL) || hasRole(Roles.AUDIT)) {
+    if (canViewFilesAndActivities) {
       panes.push({
         menuItem: t('entity.files'),
         render: company
@@ -167,13 +109,13 @@ class SingleCompanyPage extends Component<Props, State> {
       });
     }
 
-    if (hasRole(Roles.ADMIN) || hasRole(Roles.GENERAL)) {
+    if (canViewInsights) {
       panes.push({
         menuItem: t('entity.insights'),
         render: company
           ? () => (
               // <TabPane> is set in this tab, because it needs to fetch data and
-              /// therefore needs to show a loading animation
+              // therefore needs to show a loading animation
               <CompanyContractedProductsChart company={company} />
             )
           : () => <TabPane />,
@@ -183,84 +125,119 @@ class SingleCompanyPage extends Component<Props, State> {
     return panes;
   };
 
-  public render() {
-    const { company, status, t } = this.props;
-    const { paneIndex } = this.state;
-    const { navigate } = this.props.router;
+  const panes = getPanes();
 
-    if (status === ResourceStatus.NOTFOUND) {
-      return <NotFound />;
+  const [paneIndex, setPaneIndex] = useState<number>(() => {
+    let { hash } = location;
+    if (hash.length > 0) {
+      hash = hash.substring(1);
     }
+    const index = panes.findIndex((p) => p.menuItem.toLowerCase() === hash.toLowerCase());
+    return index < 0 ? 0 : index;
+  });
 
-    if (company === undefined) {
-      document.title = t('entity.company');
-      return (
-        <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN, Roles.AUDIT, Roles.FINANCIAL]} notFound>
-          <Container style={{ paddingTop: '1em' }}>
-            <Loader content="Loading" active />
-          </Container>
-        </AuthorizationComponent>
+  useEffect(() => {
+    let { hash } = location;
+    if (hash.length > 0) {
+      hash = hash.substring(1);
+    }
+    const index = panes.findIndex((p) => p.menuItem.toLowerCase() === hash.toLowerCase());
+    if (index < 0) {
+      navigate(`#${panes[0].menuItem.toLowerCase()}`, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    dispatch(clearSingle(SingleEntities.Company));
+    dispatch(fetchSingle(SingleEntities.Company, Number(params.companyId)));
+  }, [params.companyId, dispatch]);
+
+  useEffect(() => {
+    setTitle(company === undefined ? t('entity.company') : company.name);
+  }, [company, setTitle, t]);
+
+  const prevStatusRef = useRef(status);
+  const prevCompanyRef = useRef(company);
+
+  useEffect(() => {
+    if (status === ResourceStatus.EMPTY && prevStatusRef.current === ResourceStatus.DELETING) {
+      navigate('/company');
+      dispatch(
+        showTransientAlert({
+          title: 'Success',
+          message: `Company ${prevCompanyRef.current?.name} successfully deleted`,
+          type: 'success',
+          displayTimeInMs: 3000,
+        }),
       );
     }
+    if (status === ResourceStatus.FETCHED && prevStatusRef.current === ResourceStatus.SAVING) {
+      dispatch(
+        showTransientAlert({
+          title: 'Success',
+          message: `Properties of ${company?.name} successfully updated.`,
+          type: 'success',
+          displayTimeInMs: 3000,
+        }),
+      );
+    }
+    prevStatusRef.current = status;
+    prevCompanyRef.current = company;
+  }, [status, company, navigate, dispatch]);
 
-    const panes = this.getPanes();
-    document.title = company.name;
+  if (status === ResourceStatus.NOTFOUND) {
+    return <NotFound />;
+  }
 
+  if (company === undefined) {
     return (
       <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN, Roles.AUDIT, Roles.FINANCIAL]} notFound>
-        <Segment style={{ backgroundColor: 'rgba(255, 255, 255, 0.95)' }} vertical basic>
-          <Container>
-            <Breadcrumb
-              icon="right angle"
-              sections={[
-                { key: 'Companies', content: <NavLink to="/company">{t('entity.companies')}</NavLink> },
-                { key: 'Company', content: company.name, active: true },
-              ]}
-            />
-          </Container>
-        </Segment>
-        <Container style={{ marginTop: '1.25em' }}>
-          <CompanySummary />
-          <Grid columns={2} stackable>
-            <Grid.Column width={10}>
-              <Tab
-                panes={panes}
-                menu={{ pointing: true, inverted: true }}
-                onTabChange={(_, data) => {
-                  this.setState({ paneIndex: data.activeIndex! as number });
-                  navigate(`#${(data.panes![data.activeIndex! as number].menuItem as string).toLowerCase()}`, {
-                    replace: true,
-                  });
-                }}
-                activeIndex={paneIndex}
-              />
-            </Grid.Column>
-            <Grid.Column width={6}>
-              <Segment secondary style={{ backgroundColor: 'rgba(243, 244, 245, 0.98)' }}>
-                <CompanyProps company={company} canEdit={[Roles.ADMIN, Roles.GENERAL]} canDelete={[Roles.ADMIN]} />
-              </Segment>
-            </Grid.Column>
-          </Grid>
+        <Container style={{ paddingTop: '1em' }}>
+          <Loader content="Loading" active />
         </Container>
       </AuthorizationComponent>
     );
   }
+
+  return (
+    <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN, Roles.AUDIT, Roles.FINANCIAL]} notFound>
+      <Segment style={{ backgroundColor: 'rgba(255, 255, 255, 0.95)' }} vertical basic>
+        <Container>
+          <Breadcrumb
+            icon="right angle"
+            sections={[
+              { key: 'Companies', content: <NavLink to="/company">{t('entity.companies')}</NavLink> },
+              { key: 'Company', content: company.name, active: true },
+            ]}
+          />
+        </Container>
+      </Segment>
+      <Container style={{ marginTop: '1.25em' }}>
+        <CompanySummary />
+        <Grid columns={2} stackable>
+          <Grid.Column width={10}>
+            <Tab
+              panes={panes}
+              menu={{ pointing: true, inverted: true }}
+              onTabChange={(_, data) => {
+                setPaneIndex(data.activeIndex! as number);
+                navigate(`#${(data.panes![data.activeIndex! as number].menuItem as string).toLowerCase()}`, {
+                  replace: true,
+                });
+              }}
+              activeIndex={paneIndex}
+            />
+          </Grid.Column>
+          <Grid.Column width={6}>
+            <Segment secondary style={{ backgroundColor: 'rgba(243, 244, 245, 0.98)' }}>
+              <CompanyProps company={company} canEdit={[Roles.ADMIN, Roles.GENERAL]} canDelete={[Roles.ADMIN]} />
+            </Segment>
+          </Grid.Column>
+        </Grid>
+      </Container>
+    </AuthorizationComponent>
+  );
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    company: getSingle<Company>(state, SingleEntities.Company).data,
-    status: getSingle<Company>(state, SingleEntities.Company).status,
-    hasRole: (role: Roles): boolean => authedUserHasRole(state, role),
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  fetchCompany: (id: number) => dispatch(fetchSingle(SingleEntities.Company, id)),
-  clearCompany: () => dispatch(clearSingle(SingleEntities.Company)),
-  showTransientAlert: (alert: TransientAlert) => dispatch(showTransientAlert(alert)),
-});
-
-SingleCompanyPage.contextType = TitleContext;
-
-export default withTranslation()(withRouter(connect(mapStateToProps, mapDispatchToProps)(SingleCompanyPage)));
+export default SingleCompanyPage;

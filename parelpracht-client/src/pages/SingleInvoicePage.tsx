@@ -1,9 +1,8 @@
-import { Component } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { NavLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Breadcrumb, Container, Grid, Loader, Segment, Tab, TabPane } from 'semantic-ui-react';
-import { Dispatch } from 'redux';
-import { connect } from 'react-redux';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { Invoice, Roles } from '../clients/server.generated';
 import { RootState } from '../stores/store';
 import ResourceStatus from '../stores/resourceStatus';
@@ -20,70 +19,30 @@ import FilesList from '../components/files/FilesList';
 import GenerateInvoiceModal from '../components/files/GenerateInvoiceModal';
 import AuthorizationComponent from '../components/AuthorizationComponent';
 import { authedUserHasRole } from '../stores/auth/selectors';
-import { TitleContext } from '../components/TitleContext';
-import { WithRouter, withRouter } from '../WithRouter';
+import { useTitle } from '../components/TitleContext';
 import NotFound from './NotFound';
 
-interface Props extends WithTranslation, WithRouter {
-  invoice: Invoice | undefined;
-  status: ResourceStatus;
+function SingleInvoicePage() {
+  const { t } = useTranslation();
+  const { setTitle } = useTitle();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const params = useParams();
+  const dispatch = useDispatch();
 
-  fetchInvoice: (id: number) => void;
-  clearInvoice: () => void;
-  hasRole: (role: Roles) => boolean;
-}
+  const invoice = useSelector((state: RootState) => getSingle<Invoice>(state, SingleEntities.Invoice).data);
+  const status = useSelector((state: RootState) => getSingle<Invoice>(state, SingleEntities.Invoice).status);
+  const canViewFilesAndActivities = useSelector(
+    (state: RootState) =>
+      authedUserHasRole(state, Roles.GENERAL) ||
+      authedUserHasRole(state, Roles.ADMIN) ||
+      authedUserHasRole(state, Roles.AUDIT) ||
+      authedUserHasRole(state, Roles.FINANCIAL),
+  );
 
-interface State {
-  paneIndex: number;
-}
+  const fetchInvoice = useCallback((id: number) => dispatch(fetchSingle(SingleEntities.Invoice, id)), [dispatch]);
 
-class SingleInvoicePage extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    const { location, navigate } = props.router;
-
-    const panes = this.getPanes();
-    let { hash } = location;
-    // If there is no hash, do not take the first (#) character
-    if (hash.length > 0) {
-      hash = hash.substr(1);
-    }
-    // Find the corresponding tab that has been selected
-    let index = panes.findIndex((p) => p.menuItem.toLowerCase() === hash.toLowerCase());
-    // If no parameter is given, or a parameter is given that does not exist,
-    // select the first one by default
-    if (index < 0) {
-      index = 0;
-
-      navigate(`#${panes[0].menuItem.toLowerCase()}`, { replace: true });
-    }
-
-    this.state = {
-      paneIndex: index,
-    };
-  }
-
-  componentDidMount() {
-    const { params } = this.props.router;
-
-    this.props.clearInvoice();
-    if (params.invoiceId) {
-      this.props.fetchInvoice(Number.parseInt(params.invoiceId, 10));
-    }
-  }
-
-  componentDidUpdate() {
-    const { invoice, t } = this.props;
-    if (invoice === undefined) {
-      document.title = t('entity.contract');
-    } else {
-      document.title = `F${invoice.id} ${invoice.title}`;
-    }
-  }
-
-  getPanes = () => {
-    const { invoice, fetchInvoice, status, hasRole, t } = this.props;
-
+  const getPanes = () => {
     const panes = [
       {
         menuItem: t('entity.products'),
@@ -97,7 +56,7 @@ class SingleInvoicePage extends Component<Props, State> {
       },
     ];
 
-    if (hasRole(Roles.GENERAL) || hasRole(Roles.ADMIN) || hasRole(Roles.AUDIT) || hasRole(Roles.FINANCIAL)) {
+    if (canViewFilesAndActivities) {
       panes.push({
         menuItem: t('entity.files'),
         render: invoice
@@ -135,84 +94,95 @@ class SingleInvoicePage extends Component<Props, State> {
     return panes;
   };
 
-  public render() {
-    const { invoice, status, t } = this.props;
-    const { paneIndex } = this.state;
-    const { navigate } = this.props.router;
+  const panes = getPanes();
 
-    if (status === ResourceStatus.NOTFOUND) {
-      return <NotFound />;
+  const [paneIndex, setPaneIndex] = useState<number>(() => {
+    let { hash } = location;
+    if (hash.length > 0) {
+      hash = hash.substring(1);
     }
+    const index = panes.findIndex((p) => p.menuItem.toLowerCase() === hash.toLowerCase());
+    return index < 0 ? 0 : index;
+  });
 
-    if (invoice === undefined) {
-      return (
-        <Container style={{ paddingTop: '1em' }}>
-          <Loader content="Loading" active />
-        </Container>
-      );
+  useEffect(() => {
+    let { hash } = location;
+    if (hash.length > 0) {
+      hash = hash.substring(1);
     }
+    const index = panes.findIndex((p) => p.menuItem.toLowerCase() === hash.toLowerCase());
+    if (index < 0) {
+      navigate(`#${panes[0].menuItem.toLowerCase()}`, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    const panes = this.getPanes();
+  useEffect(() => {
+    dispatch(clearSingle(SingleEntities.Invoice));
+    if (params.invoiceId) {
+      dispatch(fetchSingle(SingleEntities.Invoice, Number.parseInt(params.invoiceId, 10)));
+    }
+  }, [params.invoiceId, dispatch]);
 
+  useEffect(() => {
+    setTitle(invoice === undefined ? t('entity.invoice') : `F${invoice.id} ${invoice.title}`);
+  }, [invoice, setTitle, t]);
+
+  if (status === ResourceStatus.NOTFOUND) {
+    return <NotFound />;
+  }
+
+  if (invoice === undefined) {
     return (
-      <AuthorizationComponent roles={[Roles.GENERAL, Roles.FINANCIAL, Roles.AUDIT, Roles.ADMIN]} notFound>
-        <Segment style={{ backgroundColor: 'rgba(255, 255, 255, 0.95)' }} vertical basic>
-          <Container>
-            <Breadcrumb
-              icon="right angle"
-              sections={[
-                { key: 'Invoices', content: <NavLink to="/invoice">{t('entity.invoices')}</NavLink> },
-                { key: 'Invoice', content: `F${invoice.id} ${invoice.title}`, active: true },
-              ]}
-            />
-          </Container>
-        </Segment>
-        <Container style={{ marginTop: '1.25em' }}>
-          <InvoiceSummary />
-          <Grid rows={2} stackable>
-            <Grid.Row centered columns={1} style={{ paddingLeft: '1em', paddingRight: '1em' }}>
-              <InvoiceProgress invoice={invoice} resourceStatus={status} />
-            </Grid.Row>
-            <Grid.Row columns={2}>
-              <Grid.Column width={10}>
-                <Tab
-                  panes={panes}
-                  menu={{ pointing: true, inverted: true }}
-                  onTabChange={(_, data) => {
-                    this.setState({ paneIndex: data.activeIndex! as number });
-                    navigate(`#${(data.panes![data.activeIndex! as number].menuItem as string).toLowerCase()}`, {
-                      replace: true,
-                    });
-                  }}
-                  activeIndex={paneIndex}
-                />
-              </Grid.Column>
-              <Grid.Column width={6}>
-                <Segment secondary style={{ backgroundColor: 'rgba(243, 244, 245, 0.98)' }}>
-                  <InvoiceProps invoice={invoice} />
-                </Segment>
-              </Grid.Column>
-            </Grid.Row>
-          </Grid>
-        </Container>
-      </AuthorizationComponent>
+      <Container style={{ paddingTop: '1em' }}>
+        <Loader content="Loading" active />
+      </Container>
     );
   }
+
+  return (
+    <AuthorizationComponent roles={[Roles.GENERAL, Roles.FINANCIAL, Roles.AUDIT, Roles.ADMIN]} notFound>
+      <Segment style={{ backgroundColor: 'rgba(255, 255, 255, 0.95)' }} vertical basic>
+        <Container>
+          <Breadcrumb
+            icon="right angle"
+            sections={[
+              { key: 'Invoices', content: <NavLink to="/invoice">{t('entity.invoices')}</NavLink> },
+              { key: 'Invoice', content: `F${invoice.id} ${invoice.title}`, active: true },
+            ]}
+          />
+        </Container>
+      </Segment>
+      <Container style={{ marginTop: '1.25em' }}>
+        <InvoiceSummary />
+        <Grid rows={2} stackable>
+          <Grid.Row centered columns={1} style={{ paddingLeft: '1em', paddingRight: '1em' }}>
+            <InvoiceProgress invoice={invoice} resourceStatus={status} />
+          </Grid.Row>
+          <Grid.Row columns={2}>
+            <Grid.Column width={10}>
+              <Tab
+                panes={panes}
+                menu={{ pointing: true, inverted: true }}
+                onTabChange={(_, data) => {
+                  setPaneIndex(data.activeIndex! as number);
+                  navigate(`#${(data.panes![data.activeIndex! as number].menuItem as string).toLowerCase()}`, {
+                    replace: true,
+                  });
+                }}
+                activeIndex={paneIndex}
+              />
+            </Grid.Column>
+            <Grid.Column width={6}>
+              <Segment secondary style={{ backgroundColor: 'rgba(243, 244, 245, 0.98)' }}>
+                <InvoiceProps invoice={invoice} />
+              </Segment>
+            </Grid.Column>
+          </Grid.Row>
+        </Grid>
+      </Container>
+    </AuthorizationComponent>
+  );
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    invoice: getSingle<Invoice>(state, SingleEntities.Invoice).data,
-    status: getSingle<Invoice>(state, SingleEntities.Invoice).status,
-    hasRole: (role: Roles): boolean => authedUserHasRole(state, role),
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  fetchInvoice: (id: number) => dispatch(fetchSingle(SingleEntities.Invoice, id)),
-  clearInvoice: () => dispatch(clearSingle(SingleEntities.Invoice)),
-});
-
-SingleInvoicePage.contextType = TitleContext;
-
-export default withTranslation()(withRouter(connect(mapStateToProps, mapDispatchToProps)(SingleInvoicePage)));
+export default SingleInvoicePage;

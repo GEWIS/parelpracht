@@ -1,8 +1,8 @@
-import { Component } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Modal } from 'semantic-ui-react';
-import { Dispatch } from 'redux';
-import { connect } from 'react-redux';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Contract } from '../clients/server.generated';
 import { fetchSingle, clearSingle } from '../stores/single/actionCreators';
 import { RootState } from '../stores/store';
@@ -11,83 +11,68 @@ import ResourceStatus from '../stores/resourceStatus';
 import AlertContainer from '../components/alerts/AlertContainer';
 import { SingleEntities } from '../stores/single/single';
 import { getSingle } from '../stores/single/selectors';
-import { TitleContext } from '../components/TitleContext';
+import { useTitle } from '../components/TitleContext';
 import { closeModal } from '../helpers/navigation';
-import { withRouter, WithRouter } from '../WithRouter';
 
-interface Props extends WithTranslation, WithRouter {
-  status: ResourceStatus;
+function ContractModal() {
+  const { t } = useTranslation();
+  const { setTitle } = useTitle();
+  const navigate = useNavigate();
+  const params = useParams();
+  const dispatch = useDispatch();
 
-  clearContract: () => void;
-  fetchCompany: (id: number) => void;
-}
+  const status = useSelector((state: RootState) => getSingle<Contract>(state, SingleEntities.Contract).status);
+  const prevStatusRef = useRef(status);
 
-class ContractModal extends Component<Props> {
-  componentDidMount() {
-    this.props.clearContract();
-  }
-
-  componentDidUpdate(prevProps: Props) {
-    const { t } = this.props;
-    document.title = t('pages.contract.newContract');
-
-    if (prevProps.status === ResourceStatus.SAVING && this.props.status === ResourceStatus.FETCHED) {
-      this.close();
-    }
-  }
-
-  close = () => {
-    const { params, navigate } = this.props.router;
+  const close = useCallback(() => {
     let parentPath = '/contract';
     // If the modal is not opened on a company page, we cannot refresh the company information
     if (params.companyId !== undefined) {
-      this.props.fetchCompany(parseInt(params.companyId, 10));
+      dispatch(fetchSingle(SingleEntities.Company, parseInt(params.companyId, 10)));
       parentPath = `/company/${params.companyId}`;
     } else if (params.productId !== undefined) {
       parentPath = `/product/${params.productId}`;
     }
     closeModal(navigate, parentPath);
-  };
+  }, [dispatch, navigate, params.companyId, params.productId]);
 
-  public render() {
-    let compId = -1;
-    let companyPredefined: boolean = false;
-    const { params } = this.props.router;
-    if (params.companyId) {
-      compId = parseInt(params.companyId, 10);
-      companyPredefined = true;
+  useEffect(() => {
+    dispatch(clearSingle(SingleEntities.Contract));
+  }, [dispatch]);
+
+  useEffect(() => {
+    setTitle(t('pages.contract.newContract'));
+  }, [setTitle, t]);
+
+  useEffect(() => {
+    if (prevStatusRef.current === ResourceStatus.SAVING && status === ResourceStatus.FETCHED) {
+      close();
     }
-    const contract: Contract = {
-      id: -1,
-      companyId: compId,
-      contactId: -1,
-      comments: '',
-      title: '',
-    } as Contract;
+    prevStatusRef.current = status;
+  }, [status, close]);
 
-    return (
-      <Modal onClose={this.close} closeIcon open dimmer="blurring" closeOnDimmerClick={false}>
-        <Modal.Content>
-          <AlertContainer />
-          <ContractProps contract={contract} create companyPredefined={companyPredefined} onCancel={this.close} />
-        </Modal.Content>
-      </Modal>
-    );
+  let compId = -1;
+  let companyPredefined = false;
+  if (params.companyId) {
+    compId = parseInt(params.companyId, 10);
+    companyPredefined = true;
   }
+  const contract: Contract = {
+    id: -1,
+    companyId: compId,
+    contactId: -1,
+    comments: '',
+    title: '',
+  } as Contract;
+
+  return (
+    <Modal onClose={close} closeIcon open dimmer="blurring" closeOnDimmerClick={false}>
+      <Modal.Content>
+        <AlertContainer />
+        <ContractProps contract={contract} create companyPredefined={companyPredefined} onCancel={close} />
+      </Modal.Content>
+    </Modal>
+  );
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    status: getSingle<Contract>(state, SingleEntities.Contract).status,
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  fetchCompany: (id: number) => dispatch(fetchSingle(SingleEntities.Company, id)),
-  fetchContract: (id: number) => dispatch(fetchSingle(SingleEntities.Contract, id)),
-  clearContract: () => dispatch(clearSingle(SingleEntities.Contract)),
-});
-
-ContractModal.contextType = TitleContext;
-
-export default withTranslation()(withRouter(connect(mapStateToProps, mapDispatchToProps)(ContractModal)));
+export default ContractModal;
