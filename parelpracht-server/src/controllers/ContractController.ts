@@ -295,6 +295,7 @@ export class ContractController extends Controller {
    * @param id ID of the contract
    * @param prodId ID of the product instance
    * @param activityId ID of the activity
+   * @param req Express.js request object
    */
   @Delete('{id}/product/{prodId}/activity/{activityId}')
   @Security('local', ['GENERAL', 'ADMIN'])
@@ -303,9 +304,13 @@ export class ContractController extends Controller {
     id: number,
     prodId: number,
     activityId: number,
+    @Request() req: ExpressRequest,
   ): Promise<void> {
     await new ProductInstanceService().validateProductInstanceContractB(id, prodId);
-    return new ActivityService(new ProductInstanceActivity()).deleteActivity(prodId, activityId);
+    return new ActivityService(new ProductInstanceActivity(), { actor: req.user as User }).deleteActivity(
+      prodId,
+      activityId,
+    );
   }
 
   /**

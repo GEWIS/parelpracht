@@ -5,6 +5,7 @@ import { ActivityType } from '../entity/enums/ActivityType';
 import { ProductInstanceActivity } from '../entity/activity/ProductInstanceActivity';
 import { ProductInstanceStatus } from '../entity/enums/ProductActivityStatus';
 import AppDataSource from '../database';
+import ActivityService from '../services/ActivityService';
 
 /**
  * Loop over all contracts. If a contract does not have a "CREATED" status, create it.
@@ -126,4 +127,20 @@ export async function allProductsAreDeliveredIfContractIsFinished() {
   console.warn(
     `The following contracts were finished, but did not have delivered/cancelled products (${count}): ${logResult.substr(0, logResult.length - 2)}`,
   );
+}
+
+/**
+ * Loop over all contracts. If a contract should have been finished or cancelled based on its
+ * products and invoices, but is not, create this status.
+ */
+export async function allContractsAreEndedIfPossible() {
+  const contracts = await AppDataSource.getRepository(Contract).find({ order: { id: 'ASC' } });
+  const activityService = new ActivityService(new ContractActivity());
+  const ended: string[] = [];
+
+  for (const c of contracts) {
+    if (await activityService.endContractIfPossible(c.id)) ended.push(`C${c.id}`);
+  }
+
+  console.warn(`The following contracts should have been finished or cancelled (${ended.length}): ${ended.join(', ')}`);
 }

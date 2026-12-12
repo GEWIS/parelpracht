@@ -8,6 +8,7 @@ import { ProductInstanceActivity } from '../entity/activity/ProductInstanceActiv
 import { ApiError, HTTPStatus } from '../helpers/error';
 import { User } from '../entity/User';
 import { Contract } from '../entity/Contract';
+import { ProductInstance } from '../entity/ProductInstance';
 import { ActivityType } from '../entity/enums/ActivityType';
 import { ContractStatus } from '../entity/enums/ContractStatus';
 import { InvoiceStatus } from '../entity/enums/InvoiceStatus';
@@ -84,23 +85,6 @@ export default class ActivityService<T extends BaseActivity> {
   }
 
   /**
-   * Get the current status-enum belong to the given entity
-   */
-  async getCurrentStatus(entity: object): Promise<any> {
-    // @ts-ignore
-    let activities = await this.repo.find({
-      where: {
-        ...entity,
-        type: ActivityType.STATUS,
-      },
-    });
-
-    activities = activities.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    // @ts-ignore
-    return activities[0].subType;
-  }
-
-  /**
    * Get an array of Status-enums belonging to the given entity
    * @param entity Object containing the Many-To-One column to search on, e.g. { contractId: 1 }
    */
@@ -118,61 +102,112 @@ export default class ActivityService<T extends BaseActivity> {
     return activities.map((activity) => activity.subType);
   }
 
-  private async canEndContract(contract: Contract): Promise<{ cancelled: boolean; finished: boolean }> {
-    let cancelled = true;
-    let finished = true;
+  private getLastStatus(activities: BaseActivity[]): any {
+    const [last] = activities
+      .filter((a) => a.type === ActivityType.STATUS)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id);
+    // @ts-ignore
+    return last?.subType;
+  }
 
-    await Promise.all(
-      contract.products.map(async (p) => {
-        // Get all statuses of this product instance
-        const status = <ProductInstanceStatus>(
-          await new ActivityService(new ProductInstanceActivity()).getCurrentStatus({ productInstanceId: p.id })
-        );
-        // If the statuses include delivered, the contract cannot be cancelled anymore
-        if (status === ProductInstanceStatus.DELIVERED) {
-          cancelled = false;
-          // If the statuses include not delivered or deferred, the contract cannot be finished
-        } else if (status === ProductInstanceStatus.NOTDELIVERED || status === ProductInstanceStatus.DEFERRED) {
-          cancelled = false;
-          finished = false;
-        }
-      }),
-    );
+  private canEndContract(contract: Contract): { cancelled: boolean; finished: boolean } {
+    const statuses: ProductInstanceStatus[] = contract.products.map((p) => this.getLastStatus(p.activities));
 
-    return { cancelled, finished };
+    return {
+      cancelled: statuses.every((s) => s === ProductInstanceStatus.CANCELLED),
+      finished: statuses.every((s) => s === ProductInstanceStatus.DELIVERED || s === ProductInstanceStatus.CANCELLED),
+    };
   }
 
   /**
-   * Check all productInstances of a contract whether they are delivered or cancelled. If they are,
-   * create a new contract status: delivered or cancelled respectively.
+   * Check whether all products that are not cancelled are on an invoice that is paid or irrecoverable.
+   */
+  private isContractSettled(contract: Contract): boolean {
+    return contract.products
+      .filter((p) => this.getLastStatus(p.activities) !== ProductInstanceStatus.CANCELLED)
+      .every(
+        (p) =>
+          p.invoice != null &&
+          [InvoiceStatus.PAID, InvoiceStatus.IRRECOVERABLE].includes(this.getLastStatus(p.invoice.activities)),
+      );
+  }
+
+  /**
+   * Cancel a contract if all its products are cancelled. Finish a confirmed contract if all its
+   * products are delivered or cancelled, and the delivered products have been paid.
    * @param contractId ID of the contract
    */
-  private async endContractIfPossible(contractId: number): Promise<boolean> {
-    const contract = await new ContractService().getContract(contractId);
+  async endContractIfPossible(contractId: number): Promise<boolean> {
+    return AppDataSource.transaction(async (manager) => {
+      const lockedContract = await manager.findOne(Contract, {
+        where: { id: contractId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (lockedContract == null) return false;
 
-    const canEndContract = await this.canEndContract(contract);
+      const contract = await manager.findOneOrFail(Contract, {
+        where: { id: contractId },
+        relations: ['activities', 'products', 'products.activities', 'products.invoice', 'products.invoice.activities'],
+      });
+      if (contract.products.length === 0) return false;
 
-    if (canEndContract.cancelled) {
-      await new ActivityService(new ContractActivity(), { actor: this.actor }).createActivity(ContractActivity, {
-        entityId: contractId,
-        descriptionDutch: '',
-        descriptionEnglish: '',
-        type: ActivityType.STATUS,
-        subType: ContractStatus.CANCELLED,
-      } as FullActivityParams);
+      const statuses = contract.activities.filter((a) => a.type === ActivityType.STATUS).map((a) => a.subType);
+      if (statuses.includes(ContractStatus.FINISHED) || statuses.includes(ContractStatus.CANCELLED)) return false;
+
+      const canEndContract = this.canEndContract(contract);
+
+      let subType: ContractStatus;
+      if (canEndContract.cancelled) {
+        subType = ContractStatus.CANCELLED;
+      } else if (
+        canEndContract.finished &&
+        statuses.includes(ContractStatus.CONFIRMED) &&
+        this.isContractSettled(contract)
+      ) {
+        subType = ContractStatus.FINISHED;
+      } else {
+        return false;
+      }
+
+      await manager.save(
+        manager.create(ContractActivity, {
+          contractId,
+          type: ActivityType.STATUS,
+          subType,
+          descriptionDutch: '',
+          descriptionEnglish: '',
+          // Scheduled jobs and the database validator have no actor
+          createdBy: { id: this.actor?.id ?? contract.createdById },
+        }),
+      );
+      lockedContract.updatedAt = new Date();
+      await manager.save(lockedContract);
       return true;
+    });
+  }
+
+  /**
+   * End the contracts affected by a new status, if possible
+   */
+  private async endRelatedContracts(activity: BaseActivity): Promise<void> {
+    if (activity.type !== ActivityType.STATUS) return;
+
+    let contractIds: number[] = [];
+    if (activity instanceof ProductInstanceActivity) {
+      contractIds = [(await new ProductInstanceService().getProduct(activity.productInstanceId)).contractId];
+    } else if (activity instanceof ContractActivity && activity.subType === ContractStatus.CONFIRMED) {
+      contractIds = [activity.contractId];
+    } else if (
+      activity instanceof InvoiceActivity &&
+      (activity.subType === InvoiceStatus.PAID || activity.subType === InvoiceStatus.IRRECOVERABLE)
+    ) {
+      const products = await AppDataSource.getRepository(ProductInstance).findBy({ invoiceId: activity.invoiceId });
+      contractIds = products.map((p) => p.contractId);
     }
-    if (canEndContract.finished) {
-      await new ActivityService(new ContractActivity(), { actor: this.actor }).createActivity(ContractActivity, {
-        entityId: contractId,
-        descriptionDutch: '',
-        descriptionEnglish: '',
-        type: ActivityType.STATUS,
-        subType: ContractStatus.FINISHED,
-      } as FullActivityParams);
-      return true;
+
+    for (const contractId of new Set(contractIds)) {
+      await this.endContractIfPossible(contractId);
     }
-    return false;
   }
 
   /**
@@ -191,7 +226,7 @@ export default class ActivityService<T extends BaseActivity> {
 
         const contract = await new ContractService().getContract(activity.contractId);
 
-        const canEndContract = await this.canEndContract(contract);
+        const canEndContract = this.canEndContract(contract);
 
         statuses = await this.getStatuses({ contractId: activity.contractId });
 
@@ -343,11 +378,7 @@ export default class ActivityService<T extends BaseActivity> {
 
     await ac.getRelatedEntity().setUpdatedAtToNow();
 
-    // If the status of a ProductInstance was changed, check whether we can also update the contract
-    if (activity.constructor.name === 'ProductInstanceActivity' && activity.type === ActivityType.STATUS) {
-      const prodInst = await new ProductInstanceService().getProduct(activity.getRelatedEntityId());
-      await this.endContractIfPossible(prodInst.contractId);
-    }
+    await this.endRelatedContracts(activity);
 
     return activity;
   }
@@ -457,5 +488,9 @@ export default class ActivityService<T extends BaseActivity> {
     }
 
     await this.repo.delete(activity.id);
+
+    if (activity instanceof ProductInstanceActivity) {
+      await this.endRelatedContracts(activity);
+    }
   }
 }

@@ -2,6 +2,7 @@ import { config } from 'dotenv';
 import AppDataSource from '../database';
 import {
   allContractsAreCreated,
+  allContractsAreEndedIfPossible,
   allProductsAreCancelledIfContractIsCancelled,
   allProductsAreDeliveredIfContractIsFinished,
 } from './contracts';
@@ -23,6 +24,7 @@ AppDataSource.initialize()
       allProductsAreDeliveredIfContractIsFinished(),
       replaceGEWISRecipient(),
     ]);
+    await allContractsAreEndedIfPossible();
     console.info(`Database validated in ${new Date().getTime() - t1.getTime()}ms`);
   })
   .catch((e) => console.error(e));

@@ -263,6 +263,17 @@ export default class ProductInstanceService {
   }
 
   async removeDeferredStatuses(): Promise<void> {
-    await AppDataSource.getRepository(ProductInstanceActivity).delete({ subType: ProductInstanceStatus.DEFERRED });
+    const activityRepo = AppDataSource.getRepository(ProductInstanceActivity);
+    const deferred = await activityRepo.find({
+      where: { subType: ProductInstanceStatus.DEFERRED },
+      relations: ['productInstance'],
+    });
+
+    await activityRepo.delete({ subType: ProductInstanceStatus.DEFERRED });
+
+    const activityService = new ActivityService(new ContractActivity());
+    for (const contractId of new Set(deferred.map((a) => a.productInstance.contractId))) {
+      await activityService.endContractIfPossible(contractId);
+    }
   }
 }

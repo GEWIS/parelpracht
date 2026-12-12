@@ -4,12 +4,17 @@ import { loginAs, anonAgent, type AuthedAgent } from './agent';
 import { createUser } from './factories/user';
 import { Roles } from '../src/entity/enums/Roles';
 import { ContractStatus } from '../src/entity/enums/ContractStatus';
+import { InvoiceStatus } from '../src/entity/enums/InvoiceStatus';
 import { ProductInstanceStatus } from '../src/entity/enums/ProductActivityStatus';
 import { ActivityType } from '../src/entity/enums/ActivityType';
 import { Language } from '../src/entity/enums/Language';
 import { ContractType, ReturnFileType } from '../src/pdfgenerator/GenSettings';
 import { CompanyStatus } from '../src/entity/enums/CompanyStatus';
 import { ContactFunction } from '../src/entity/enums/ContactFunction';
+import ProductInstanceService from '../src/services/ProductInstanceService';
+import { allContractsAreEndedIfPossible } from '../src/dbvalidator/contracts';
+import { ContractActivity } from '../src/entity/activity/ContractActivity';
+import { getDataSource } from './db';
 import { createCompany } from './factories/company';
 import { createContact } from './factories/contact';
 import { createProduct } from './factories/product';
@@ -368,6 +373,211 @@ describe('Contract: status activities', () => {
     const { agent } = await loginAs([Roles.GENERAL]);
 
     await agent.post(`/api/contract/${contract.id}/status`).send({ subType: 'NONSENSE', description: '' }).expect(400);
+  });
+});
+
+describe('Contract: automatically finishing', () => {
+  async function setup(productCount = 2) {
+    const { agent } = await loginAs();
+    const { contract, company } = await createContract();
+    const contractUrl = `/api/contract/${contract.id}`;
+
+    const products: number[] = [];
+    for (let i = 0; i < productCount; i += 1) {
+      const product = await createProduct();
+      const res = await agent
+        .post(`${contractUrl}/product`)
+        .send({ productId: product.id, basePrice: 10000, discount: 0, details: '' })
+        .expect(200);
+      products.push(res.body.id);
+    }
+
+    const getActivities = async (): Promise<ContractActivity[]> => {
+      const res = await agent.get(contractUrl).expect(200);
+      return res.body.activities.filter((a: ContractActivity) => a.type === ActivityType.STATUS);
+    };
+
+    return {
+      contract,
+      products,
+      getActivities,
+      statuses: async () => (await getActivities()).map((a) => a.subType),
+      setContract: (subType: ContractStatus) => agent.post(`${contractUrl}/status`).send({ subType, description: '' }),
+      setProduct: (id: number, subType: ProductInstanceStatus) =>
+        agent.post(`${contractUrl}/product/${id}/status`).send({ subType, description: '' }),
+      undoProduct: async (id: number, subType: ProductInstanceStatus) => {
+        const res = await agent.get(contractUrl).expect(200);
+        const product = res.body.products.find((p: { id: number }) => p.id === id);
+        const activity = product.activities.find((a: { subType: string }) => a.subType === subType);
+        await agent.delete(`${contractUrl}/product/${id}/activity/${activity.id}`).expect(204);
+      },
+      createInvoice: async (productInstanceIds: number[]): Promise<number> => {
+        const res = await agent
+          .post('/api/invoice')
+          .send({ title: 'Invoice', companyId: company.id, productInstanceIds })
+          .expect(200);
+        return res.body.id;
+      },
+      setInvoice: (id: number, subType: InvoiceStatus) =>
+        agent.post(`/api/invoice/${id}/status`).send({ subType, description: '' }),
+    };
+  }
+
+  it.each([InvoiceStatus.PAID, InvoiceStatus.IRRECOVERABLE])(
+    'finishes a delivered contract once its invoice is %s',
+    async (invoiceStatus) => {
+      const c = await setup();
+      const invoice = await c.createInvoice(c.products);
+      await c.setContract(ContractStatus.CONFIRMED).expect(200);
+      await c.setProduct(c.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+      await c.setProduct(c.products[1], ProductInstanceStatus.DELIVERED).expect(200);
+      expect(await c.statuses()).not.toContain(ContractStatus.FINISHED);
+
+      await c.setInvoice(invoice, invoiceStatus).expect(200);
+      expect(await c.statuses()).toContain(ContractStatus.FINISHED);
+    },
+  );
+
+  it('finishes a paid contract on the last delivery', async () => {
+    const c = await setup();
+    const invoice = await c.createInvoice(c.products);
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    await c.setInvoice(invoice, InvoiceStatus.PAID).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    expect(await c.statuses()).not.toContain(ContractStatus.FINISHED);
+
+    await c.setProduct(c.products[1], ProductInstanceStatus.DELIVERED).expect(200);
+    expect(await c.statuses()).toContain(ContractStatus.FINISHED);
+  });
+
+  it('waits until every invoice is paid', async () => {
+    const c = await setup();
+    const invoices = [await c.createInvoice([c.products[0]]), await c.createInvoice([c.products[1]])];
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    await c.setProduct(c.products[1], ProductInstanceStatus.DELIVERED).expect(200);
+
+    await c.setInvoice(invoices[0], InvoiceStatus.PAID).expect(200);
+    expect(await c.statuses()).not.toContain(ContractStatus.FINISHED);
+
+    await c.setInvoice(invoices[1], InvoiceStatus.PAID).expect(200);
+    expect(await c.statuses()).toContain(ContractStatus.FINISHED);
+  });
+
+  it('does not wait for payment of cancelled products', async () => {
+    const c = await setup();
+    const invoice = await c.createInvoice([c.products[0]]);
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    await c.setInvoice(invoice, InvoiceStatus.PAID).expect(200);
+    expect(await c.statuses()).not.toContain(ContractStatus.FINISHED);
+
+    await c.setProduct(c.products[1], ProductInstanceStatus.CANCELLED).expect(200);
+    expect(await c.statuses()).toContain(ContractStatus.FINISHED);
+  });
+
+  it('does not finish when a product is not invoiced or its invoice is cancelled', async () => {
+    const c = await setup();
+    const invoice = await c.createInvoice([c.products[0]]);
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    await c.setInvoice(invoice, InvoiceStatus.CANCELLED).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    await c.setProduct(c.products[1], ProductInstanceStatus.CANCELLED).expect(200);
+    expect(await c.statuses()).not.toContain(ContractStatus.FINISHED);
+
+    const uninvoiced = await setup(1);
+    await uninvoiced.setContract(ContractStatus.CONFIRMED).expect(200);
+    await uninvoiced.setProduct(uninvoiced.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    expect(await uninvoiced.statuses()).not.toContain(ContractStatus.FINISHED);
+  });
+
+  it('still allows finishing an unpaid contract by hand', async () => {
+    const c = await setup(1);
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    await c.setContract(ContractStatus.FINISHED).expect(400);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    await c.setContract(ContractStatus.FINISHED).expect(200);
+  });
+
+  it('waits for confirmation when everything is already delivered and paid', async () => {
+    const c = await setup(1);
+    const invoice = await c.createInvoice(c.products);
+    await c.setContract(ContractStatus.SENT).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    await c.setInvoice(invoice, InvoiceStatus.PAID).expect(200);
+    expect(await c.statuses()).not.toContain(ContractStatus.FINISHED);
+
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    expect(await c.statuses()).toContain(ContractStatus.FINISHED);
+  });
+
+  it('finishes when the deferral of a delivered product is undone', async () => {
+    const c = await setup(1);
+    const invoice = await c.createInvoice(c.products);
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DEFERRED).expect(200);
+    await c.setInvoice(invoice, InvoiceStatus.PAID).expect(200);
+    expect(await c.statuses()).not.toContain(ContractStatus.FINISHED);
+
+    await c.undoProduct(c.products[0], ProductInstanceStatus.DEFERRED);
+    expect(await c.statuses()).toContain(ContractStatus.FINISHED);
+  });
+
+  it('finishes when the yearly cleanup removes the deferral of a delivered product', async () => {
+    const c = await setup(1);
+    const invoice = await c.createInvoice(c.products);
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.DEFERRED).expect(200);
+    await c.setInvoice(invoice, InvoiceStatus.PAID).expect(200);
+
+    await new ProductInstanceService().removeDeferredStatuses();
+    const finished = (await c.getActivities()).find((a) => a.subType === ContractStatus.FINISHED);
+    expect(finished?.createdById).toBe(c.contract.createdById);
+  });
+
+  it('finishes only once when products are delivered simultaneously', async () => {
+    const c = await setup(4);
+    const invoice = await c.createInvoice(c.products);
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    await c.setInvoice(invoice, InvoiceStatus.PAID).expect(200);
+
+    const responses = await Promise.all(c.products.map((p) => c.setProduct(p, ProductInstanceStatus.DELIVERED)));
+    expect(responses.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect((await c.statuses()).filter((s) => s === ContractStatus.FINISHED)).toHaveLength(1);
+  });
+
+  it('cancels the contract when all products are cancelled', async () => {
+    const c = await setup();
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    await c.setProduct(c.products[0], ProductInstanceStatus.CANCELLED).expect(200);
+    await c.setProduct(c.products[1], ProductInstanceStatus.CANCELLED).expect(200);
+    expect(await c.statuses()).toEqual([ContractStatus.CONFIRMED, ContractStatus.CANCELLED]);
+  });
+
+  it('does not cancel a contract without products when it is confirmed', async () => {
+    const c = await setup(0);
+    await c.setContract(ContractStatus.CONFIRMED).expect(200);
+    expect(await c.statuses()).toEqual([ContractStatus.CONFIRMED]);
+  });
+
+  it('repairs stuck contracts with the database validator', async () => {
+    const stuck = await setup(1);
+    const invoice = await stuck.createInvoice(stuck.products);
+    await stuck.setContract(ContractStatus.CONFIRMED).expect(200);
+    await stuck.setProduct(stuck.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+    await stuck.setInvoice(invoice, InvoiceStatus.PAID).expect(200);
+    const ds = await getDataSource();
+    await ds.getRepository(ContractActivity).delete({ subType: ContractStatus.FINISHED });
+
+    const unpaid = await setup(1);
+    await unpaid.setContract(ContractStatus.CONFIRMED).expect(200);
+    await unpaid.setProduct(unpaid.products[0], ProductInstanceStatus.DELIVERED).expect(200);
+
+    await allContractsAreEndedIfPossible();
+    expect(await stuck.statuses()).toContain(ContractStatus.FINISHED);
+    expect(await unpaid.statuses()).not.toContain(ContractStatus.FINISHED);
   });
 });
 
