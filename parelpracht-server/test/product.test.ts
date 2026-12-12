@@ -1,13 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { loginAs, anonAgent } from './agent';
 import { createProduct, createProductCategory, createValueAddedTax, createProductPricing } from './factories/product';
-import { addProductInstance, createContract } from './factories/contract';
+import { addProductInstance, addProductInstanceStatus, createContract } from './factories/contract';
 import { createInvoice } from './factories/invoice';
 import { getDataSource } from './db';
 import { Contract } from '../src/entity/Contract';
 import { Invoice } from '../src/entity/Invoice';
+import { ProductInstanceStatus } from '../src/entity/enums/ProductActivityStatus';
 import { ProductStatus } from '../src/entity/enums/ProductStatus';
 import { Roles } from '../src/entity/enums/Roles';
+import { currentFinancialYear } from '../src/helpers/timestamp';
 
 async function validProductBody(overrides: Record<string, unknown> = {}) {
   const category = await createProductCategory();
@@ -285,6 +287,41 @@ describe('Product API', () => {
       }
 
       expect(titles).toEqual(newestFirst);
+    });
+  });
+
+  describe('GET /api/product/{id}/statistics', () => {
+    it('leaves out cancelled products', async () => {
+      const { NOTDELIVERED, DELIVERED, CANCELLED, DEFERRED } = ProductInstanceStatus;
+      const currentYear = currentFinancialYear();
+      const { id: productId } = await createProduct();
+      const { contract, company, user } = await createContract();
+      const { invoice } = await createInvoice({ company, overrides: { startDate: new Date(currentYear - 2, 2, 15) } });
+
+      const products: [number, number | null, ProductInstanceStatus[]][] = [
+        [100, invoice.id, [NOTDELIVERED, DELIVERED]],
+        [200, invoice.id, [NOTDELIVERED, CANCELLED]],
+        [400, null, [NOTDELIVERED]],
+        [800, null, [NOTDELIVERED, DELIVERED]],
+        [1600, null, [NOTDELIVERED, CANCELLED]],
+        [3200, null, [NOTDELIVERED, DEFERRED, CANCELLED]],
+        [6400, null, [NOTDELIVERED, DEFERRED]],
+      ];
+      for (const [basePrice, invoiceId, statuses] of products) {
+        const { id } = await addProductInstance(contract.id, { productId, basePrice, invoiceId });
+        for (const status of statuses) await addProductInstanceStatus(id, user.id, status);
+      }
+      const { agent } = await loginAs();
+
+      const res = await agent.get(`/api/product/${productId}/statistics`).expect(200);
+
+      const years = res.body.map((y: Record<string, unknown>) => [y.year, Number(y.amount), Number(y.nrOfProducts)]);
+      expect(years).toEqual([
+        [currentYear - 2, 100, 1],
+        [currentYear - 1, 0, 0],
+        [currentYear, 1200, 2],
+        [currentYear + 1, 6400, 1],
+      ]);
     });
   });
 
