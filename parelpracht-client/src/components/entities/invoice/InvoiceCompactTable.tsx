@@ -31,11 +31,11 @@ class ContractCompactTable extends Component<Props, State> {
   }
 
   componentDidMount() {
-    this.getProductAttributes().catch(console.error);
+    const { skip, take } = this.state;
+    this.getProductAttributes(skip, take).catch(console.error);
   }
 
-  async getProductAttributes() {
-    const { skip, take } = this.state;
+  async getProductAttributes(skip: number, take: number) {
     const { product } = this.props;
     this.setState({ loading: true });
     const client = new Client();
@@ -48,33 +48,28 @@ class ContractCompactTable extends Component<Props, State> {
     this.setState({
       productInstances: productInstances.list,
       countTotal: productInstances.count,
+      skip,
+      take,
       loading: false,
     });
-    this.render();
   }
 
   nextPage = async () => {
     const { skip, take, countTotal } = this.state;
-    if (skip + take <= countTotal) {
-      this.setState({ skip: skip + take });
-      await this.getProductAttributes();
+    if (skip + take < countTotal) {
+      await this.getProductAttributes(skip + take, take);
     }
   };
 
   prevPage = async () => {
     const { skip, take } = this.state;
-    if (skip - take >= 0) {
-      this.setState({ skip: skip - take });
-      await this.getProductAttributes();
+    if (skip > 0) {
+      await this.getProductAttributes(Math.max(skip - take, 0), take);
     }
   };
 
   setTake = async (take: number) => {
-    this.setState({
-      take,
-      skip: 0,
-    });
-    await this.getProductAttributes();
+    await this.getProductAttributes(0, take);
   };
 
   render() {

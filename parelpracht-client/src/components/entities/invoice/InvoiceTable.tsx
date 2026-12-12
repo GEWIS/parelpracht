@@ -34,7 +34,7 @@ interface Props {
   status: ResourceStatus;
 
   fetchInvoices: () => void;
-  setTableFilter: (filter: { column: keyof Invoice | 'activityStatus'; values: Invoice[keyof Invoice][] }) => void;
+  setTableFilter: (filter: { column: keyof Invoice | 'activities.subType'; values: Invoice[keyof Invoice][] }) => void;
   changeSort: (column: string) => void;
   setSort: (column: string, direction: 'ASC' | 'DESC') => void;
   setTake: (take: number) => void;
@@ -65,7 +65,7 @@ function InvoicesTable({
 
   useEffect(() => {
     setSort('id', 'DESC');
-    if (onlyShowSent) setTableFilter({ column: 'activityStatus', values: ['SENT'] });
+    if (onlyShowSent) setTableFilter({ column: 'activities.subType', values: ['SENT'] });
     fetchInvoices();
   }, [fetchInvoices, onlyShowSent, setSort, setTableFilter]);
 
@@ -168,7 +168,7 @@ const mapStateToProps = (state: RootState) => {
 
 const mapDispatchToProps = (dispatch: Dispatch) => ({
   fetchInvoices: () => dispatch(fetchTable(Tables.Invoices)),
-  setTableFilter: (filter: { column: keyof Invoice | 'activityStatus'; values: Invoice[keyof Invoice][] }) => {
+  setTableFilter: (filter: { column: keyof Invoice | 'activities.subType'; values: Invoice[keyof Invoice][] }) => {
     dispatch(setFilterTable(Tables.Invoices, filter));
   },
   changeSort: (column: string) => {

@@ -10,7 +10,7 @@ Its main goal is to automate tedious tasks and to keep a clear and concise overv
 This is achieved by creating nice structured insights tables and graphs and automating the generation of contracts, proposals and invoices.
 
 ## Installation
-1. Clone the repository.
+1. Clone the repository. Requires Node 22+ (run `corepack enable`), Docker and a LaTeX distribution (e.g. MiKTeX on Windows) for PDF generation.
 2. Follow the installation steps of [ParelPracht Server](./parelpracht-server/README.md) and [ParelPracht Client](./parelpracht-client/README.md)
 
 ## Deployment
