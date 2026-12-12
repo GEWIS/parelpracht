@@ -10,6 +10,9 @@ import { formatPriceFull } from '../../helpers/monetary';
 import './FinancialOverview.scss';
 import { FinancialOverviewField } from './FinancialOverviewField';
 
+const INVOICED_BAR_INDEX = 3;
+const NOT_DELIVERED_DATASET_INDEX = 1;
+
 function FinancialOverview() {
   const chart = useRef<ChartJS | null>(null);
   const navigate = useNavigate();
@@ -59,8 +62,8 @@ function FinancialOverview() {
             : [],
         },
         {
-          label: t('dashboard.financialOverview.delivered'),
-          backgroundColor: 'rgba(41, 48, 101, 0.8)',
+          label: t('dashboard.financialOverview.notDelivered'),
+          backgroundColor: 'rgba(41, 48, 101, 0.3)',
           borderColor: 'rgba(41, 48, 101, 1)',
           borderWidth: 1,
           hoverBackgroundColor: 'rgba(255, 148, 128, 0.8)',
@@ -134,7 +137,13 @@ function FinancialOverview() {
               tooltip: {
                 callbacks: {
                   label(tooltipItem) {
-                    return formatPriceFull(tooltipItem.raw as number);
+                    const price = formatPriceFull(tooltipItem.raw as number);
+                    if (tooltipItem.dataIndex !== INVOICED_BAR_INDEX) return price;
+                    const status =
+                      tooltipItem.datasetIndex === NOT_DELIVERED_DATASET_INDEX
+                        ? t('dashboard.financialOverview.notDelivered')
+                        : t('dashboard.financialOverview.delivered');
+                    return `${status}: ${price}`;
                   },
                 },
               },
