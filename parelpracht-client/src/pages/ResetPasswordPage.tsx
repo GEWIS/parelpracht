@@ -14,7 +14,6 @@ import { authRequestClear } from '../stores/auth/actionCreators';
 import ResourceStatus from '../stores/resourceStatus';
 import CenterInPage from '../components/CenterInPage';
 import { useTitle } from '../components/TitleContext';
-import { withRouter } from '../WithRouter';
 
 interface Props {
   status: ResourceStatus;
@@ -101,4 +100,4 @@ const mapDispatchToProps = (dispatch: Dispatch) => ({
   clearStatus: () => dispatch(authRequestClear()),
 });
 
-export default withRouter(connect(mapStateToProps, mapDispatchToProps)(ResetPasswordPage));
+export default connect(mapStateToProps, mapDispatchToProps)(ResetPasswordPage);

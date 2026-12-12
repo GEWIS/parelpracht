@@ -14,15 +14,14 @@ export enum TableActionType {
   SetSort = 'Table/SetSort',
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-type TableAction<A, T> = Action<string>;
+type TableAction<_A, _T> = Action<string>;
 
 export type TableFetchAction<T> = TableAction<TableActionType.Fetch, T>;
 
 export type TableSetAction<T, R> = TableAction<TableActionType.Set, T> & {
   data: R[];
   count: number;
-  extra: object;
+  extra: Record<string, number>;
   lastSeen?: Date;
 };
 

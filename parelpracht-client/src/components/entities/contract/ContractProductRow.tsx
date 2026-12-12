@@ -16,15 +16,15 @@ interface Props extends WithRouter {
   selected: boolean;
 }
 
-function showRecentStatus(productInstance: ProductInstance): string {
+function showRecentStatus(productInstance: ProductInstance): ProductInstanceStatus | undefined {
   const statusArray = productInstance.activities.filter((a) => {
     if (a.type === ActivityType.STATUS) return a;
     return null;
   });
 
   const sortedArray = [...statusArray].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  if (sortedArray.length === 0) return '';
-  return sortedArray[0].subType!;
+  if (sortedArray.length === 0) return undefined;
+  return sortedArray[0].subType;
 }
 
 class ContractProductRow extends Component<Props> {

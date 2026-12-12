@@ -4,7 +4,7 @@ import { formatTranslateStatus } from '../../helpers/activity';
 import { Tables } from '../../stores/tables/tables';
 
 function InvoiceStatusFilter() {
-  const options = Object.values(InvoiceStatus).map((s: string, i) => {
+  const options = Object.values(InvoiceStatus).map((s, i) => {
     return { key: i, value: s, text: formatTranslateStatus(s) };
   });
 

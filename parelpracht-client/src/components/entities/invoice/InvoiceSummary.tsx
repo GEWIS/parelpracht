@@ -58,10 +58,12 @@ function InvoiceSummary(props: Props) {
         <h5>{t('entities.generalProps.createdBy')}</h5>
         <UserLink id={invoice.createdById} />
       </div>
-      <div>
-        <h5>{t('entities.generalProps.assignedTo')}</h5>
-        <UserLink id={invoice.assignedToId} />
-      </div>
+      {invoice.assignedToId != null && (
+        <div>
+          <h5>{t('entities.generalProps.assignedTo')}</h5>
+          <UserLink id={invoice.assignedToId} />
+        </div>
+      )}
       <div>
         <h5>{t('entities.invoice.props.realPriceNoVat')}</h5>
         <p>{formatPriceFull(totalPriceNoVat)}</p>

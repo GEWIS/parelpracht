@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { ProductStatus, ProductSummary } from '../../../clients/server.generated';
 import { RootState } from '../../../stores/store';
 import { getLanguage } from '../../../localization';
-import { SummariesState } from '../../../stores/summaries/reducer';
 
 interface Props {
   value: number;
@@ -50,7 +49,7 @@ function ProductSelector(props: Props & DropdownProps) {
 }
 
 const mapStateToProps = (state: RootState) => ({
-  options: (state.summaries as SummariesState).Products.options,
+  options: state.summaries.Products.options,
 });
 
 export default connect(mapStateToProps)(ProductSelector);

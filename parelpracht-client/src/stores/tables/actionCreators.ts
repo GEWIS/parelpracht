@@ -22,7 +22,7 @@ export function setTable<T extends Tables, R>(
   table: T,
   data: R[],
   count: number,
-  extra: object,
+  extra: Record<string, number>,
   lastSeen?: Date,
 ): TableSetAction<T, R> {
   return {

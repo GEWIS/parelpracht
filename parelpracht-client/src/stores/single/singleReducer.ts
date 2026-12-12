@@ -8,7 +8,7 @@ const initialState = {
   status: ResourceStatus.EMPTY,
 };
 
-const createSingleReducer = <S extends SingleEntities, R, RSave, RCreate>(s: SingleEntities) => {
+const createSingleReducer = <S extends SingleEntities, R, RSave = unknown, RCreate = unknown>(s: SingleEntities) => {
   return (
     state: SingleEntityState<R> = initialState,
     action: SingleActions<S, R, RSave, RCreate>,

@@ -14,7 +14,7 @@ interface Props extends WithTranslation {
   user: User;
 }
 
-class UserAuthSettings extends Component<Props, null> {
+class UserAuthSettings extends Component<Props> {
   constructor(props: Props) {
     super(props);
   }

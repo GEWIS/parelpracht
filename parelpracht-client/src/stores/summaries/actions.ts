@@ -9,8 +9,7 @@ export enum SummariesActionType {
   Delete = 'Summaries/Delete',
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-type SummariesAction<A, S> = Action<string>;
+type SummariesAction<_A, _S> = Action<string>;
 
 export type SummariesFetchAction<S> = SummariesAction<SummariesActionType.Fetch, S>;
 export type SummariesSetAction<S, R> = SummariesAction<SummariesActionType.Set, S> & {

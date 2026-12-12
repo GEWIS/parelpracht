@@ -3,7 +3,6 @@ import { connect } from 'react-redux';
 import { Dropdown, DropdownProps } from 'semantic-ui-react';
 import { CompanyStatus, CompanySummary } from '../../../clients/server.generated';
 import { RootState } from '../../../stores/store';
-import { SummariesState } from '../../../stores/summaries/reducer';
 
 interface Props {
   value: number;
@@ -50,7 +49,7 @@ function CompanySelector(props: Props & DropdownProps) {
 }
 
 const mapStateToProps = (state: RootState) => ({
-  options: (state.summaries as SummariesState).Companies.options,
+  options: state.summaries.Companies.options,
 });
 
 export default connect(mapStateToProps)(CompanySelector);
