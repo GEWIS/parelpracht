@@ -6,10 +6,7 @@
     font-size: 0.75em;
   }
 
-  tbody > tr > td:nth-child(2),
-  td:nth-child(3),
-  td:nth-child(4),
-  td:nth-child(5) {
+  tbody > tr > td.clickable {
     cursor: pointer;
   }
 }

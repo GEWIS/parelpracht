@@ -18,6 +18,7 @@ function FinancialOverview() {
   const [data, setData] = useState<DashboardProductInstanceStats | undefined>(undefined);
   const [financialYear, setFinancialYear] = useState<number>(dateToFinancialYear(new Date()));
   const [loading, setLoading] = useState<boolean>(true);
+  const isCurrentFinancialYear = financialYear === dateToFinancialYear(new Date());
 
   const updateGraph = async (year: number) => {
     setLoading(true);
@@ -192,28 +193,31 @@ function FinancialOverview() {
         <Table.Body>
           <Table.Row>
             <Table.Cell>{t('dashboard.financialOverview.value')}</Table.Cell>
-            <Table.Cell onClick={() => goToInsightsTable('suggested')}>
+            <Table.Cell
+              className={isCurrentFinancialYear ? 'clickable' : undefined}
+              onClick={isCurrentFinancialYear ? () => goToInsightsTable('suggested') : undefined}
+            >
               <FinancialOverviewField
                 fields={[t('dashboard.financialOverview.suggested')]}
                 values={[data?.suggested.amount || 0]}
                 type="value"
               />
             </Table.Cell>
-            <Table.Cell onClick={() => goToInsightsTable('contracted')}>
+            <Table.Cell className="clickable" onClick={() => goToInsightsTable('contracted')}>
               <FinancialOverviewField
                 fields={[t('dashboard.financialOverview.contracted')]}
                 values={[data?.contracted.amount || 0]}
                 type="value"
               />
             </Table.Cell>
-            <Table.Cell onClick={() => goToInsightsTable('delivered')}>
+            <Table.Cell className="clickable" onClick={() => goToInsightsTable('delivered')}>
               <FinancialOverviewField
                 fields={[t('dashboard.financialOverview.delivered')]}
                 values={[data?.delivered.amount || 0]}
                 type="value"
               />
             </Table.Cell>
-            <Table.Cell onClick={() => goToInsightsTable('invoiced')}>
+            <Table.Cell className="clickable" onClick={() => goToInsightsTable('invoiced')}>
               <FinancialOverviewField
                 fields={[t('dashboard.financialOverview.delivered'), t('dashboard.financialOverview.notDelivered')]}
                 values={[data?.invoiced.delivered.amount || 0, data?.invoiced.notDelivered.amount || 0]}
@@ -231,28 +235,31 @@ function FinancialOverview() {
           </Table.Row>
           <Table.Row>
             <Table.Cell>{t('dashboard.financialOverview.nrOfProducts')}</Table.Cell>
-            <Table.Cell onClick={() => goToInsightsTable('suggested')}>
+            <Table.Cell
+              className={isCurrentFinancialYear ? 'clickable' : undefined}
+              onClick={isCurrentFinancialYear ? () => goToInsightsTable('suggested') : undefined}
+            >
               <FinancialOverviewField
                 fields={[t('dashboard.financialOverview.suggested')]}
                 values={[data?.suggested.nrOfProducts || 0]}
                 type="amount"
               />
             </Table.Cell>
-            <Table.Cell onClick={() => goToInsightsTable('contracted')}>
+            <Table.Cell className="clickable" onClick={() => goToInsightsTable('contracted')}>
               <FinancialOverviewField
                 fields={[t('dashboard.financialOverview.contracted')]}
                 values={[data?.contracted.nrOfProducts || 0]}
                 type="amount"
               />
             </Table.Cell>
-            <Table.Cell onClick={() => goToInsightsTable('delivered')}>
+            <Table.Cell className="clickable" onClick={() => goToInsightsTable('delivered')}>
               <FinancialOverviewField
                 fields={[t('dashboard.financialOverview.delivered')]}
                 values={[data?.delivered.nrOfProducts || 0]}
                 type="amount"
               />
             </Table.Cell>
-            <Table.Cell onClick={() => goToInsightsTable('invoiced')}>
+            <Table.Cell className="clickable" onClick={() => goToInsightsTable('invoiced')}>
               <FinancialOverviewField
                 fields={[t('dashboard.financialOverview.delivered'), t('dashboard.financialOverview.notDelivered')]}
                 values={[data?.invoiced.delivered.nrOfProducts || 0, data?.invoiced.notDelivered.nrOfProducts || 0]}

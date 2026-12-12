@@ -1,13 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { loginAs, anonAgent } from './agent';
 import { createProduct, createProductCategory, createValueAddedTax, createProductPricing } from './factories/product';
-import { addProductInstance, createContract } from './factories/contract';
+import { addContractStatus, addProductInstance, createContract } from './factories/contract';
 import { createInvoice } from './factories/invoice';
 import { getDataSource } from './db';
 import { Contract } from '../src/entity/Contract';
 import { Invoice } from '../src/entity/Invoice';
+import { ContractStatus } from '../src/entity/enums/ContractStatus';
 import { ProductStatus } from '../src/entity/enums/ProductStatus';
 import { Roles } from '../src/entity/enums/Roles';
+import { dateToFinancialYear } from '../src/helpers/timestamp';
 
 async function validProductBody(overrides: Record<string, unknown> = {}) {
   const category = await createProductCategory();
@@ -285,6 +287,66 @@ describe('Product API', () => {
       }
 
       expect(titles).toEqual(newestFirst);
+    });
+  });
+
+  describe('GET /api/product/stats/statuses/{year}', () => {
+    const currentYear = dateToFinancialYear(new Date());
+    const historicYear = currentYear - 2;
+
+    async function setActivityCreatedAt(activityId: number, date: Date) {
+      const ds = await getDataSource();
+      await ds.query('UPDATE contract_activity SET createdAt = ? WHERE id = ?', [date, activityId]);
+    }
+
+    it('reports zero suggested contracts for historic years and includes older still-suggested contracts in the current year', async () => {
+      const historicDate = new Date(`${historicYear - 1}-10-01T12:00:00Z`);
+      const nextYearDate = new Date(`${historicYear}-10-01T12:00:00Z`);
+
+      // Contract proposed in a historic year and still suggested today
+      const stillSuggested = await createContract();
+      await addProductInstance(stillSuggested.contract.id, { basePrice: 30000, discount: 5000 });
+      const stillSuggestedStatus = await addContractStatus(
+        stillSuggested.contract.id,
+        stillSuggested.user.id,
+        ContractStatus.PROPOSED,
+      );
+      await setActivityCreatedAt(stillSuggestedStatus.id, historicDate);
+
+      // Contract proposed in the historic year and confirmed in the next year
+      const laterConfirmed = await createContract();
+      await addProductInstance(laterConfirmed.contract.id, { basePrice: 40000, discount: 0 });
+      const oldProposed = await addContractStatus(
+        laterConfirmed.contract.id,
+        laterConfirmed.user.id,
+        ContractStatus.PROPOSED,
+      );
+      await setActivityCreatedAt(oldProposed.id, historicDate);
+      const confirmedLater = await addContractStatus(
+        laterConfirmed.contract.id,
+        laterConfirmed.user.id,
+        ContractStatus.CONFIRMED,
+      );
+      await setActivityCreatedAt(confirmedLater.id, nextYearDate);
+
+      // Contract created in the current year and currently sent
+      const currentSuggested = await createContract();
+      await addProductInstance(currentSuggested.contract.id, { basePrice: 15000, discount: 0 });
+      await addContractStatus(currentSuggested.contract.id, currentSuggested.user.id, ContractStatus.SENT);
+
+      // Cancelled contract in the current year should not count as suggested
+      const cancelled = await createContract();
+      await addProductInstance(cancelled.contract.id, { basePrice: 20000, discount: 0 });
+      await addContractStatus(cancelled.contract.id, cancelled.user.id, ContractStatus.CREATED);
+      await addContractStatus(cancelled.contract.id, cancelled.user.id, ContractStatus.CANCELLED);
+
+      const { agent } = await loginAs();
+
+      const historicRes = await agent.get(`/api/product/stats/statuses/${historicYear}`).expect(200);
+      expect(historicRes.body.suggested).toEqual({ amount: 0, nrOfProducts: 0 });
+
+      const currentRes = await agent.get(`/api/product/stats/statuses/${currentYear}`).expect(200);
+      expect(currentRes.body.suggested).toEqual({ amount: 40000, nrOfProducts: 2 });
     });
   });
 
