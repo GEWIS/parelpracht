@@ -8,7 +8,7 @@ import { ContractSummary, InvoiceSummary } from '../entity/Summaries';
 import { ProductInstanceStatus } from '../entity/enums/ProductActivityStatus';
 import { DateUtils } from 'typeorm/util/DateUtils';
 import AppDataSource from '../database';
-import { currentFinancialYear } from './timestamp';
+import { currentFinancialYear, dateToFinancialYear } from './timestamp';
 import { ApiError, HTTPStatus } from './error';
 import replaceAll from './replaceAll';
 
@@ -638,14 +638,19 @@ export default class RawQueries {
   };
 
   getTotalSuggestedAmountByFinancialYear = (year: number): Promise<AnalysisResult[]> => {
+    numberError(year, 'Year is not a number');
+    if (year !== dateToFinancialYear(new Date())) {
+      return Promise.resolve([{ amount: 0, nrOfProducts: 0 }]);
+    }
+
     return this.postProcessing(`
       SELECT COALESCE(sum(p."basePrice" - p.discount), 0) as amount, count(p.id) as "nrOfProducts"
       FROM product_instance p
       JOIN contract c ON (p."contractId" = c.id)
-      JOIN contract_activity a1 ON (c.id = a1."contractId" AND a1.type = 'STATUS' AND ${this.inOrBeforeYearFilter('a1."createdAt"', year)})
-      LEFT OUTER JOIN contract_activity a2 ON (c.id = a2."contractId" AND a2.type = 'STATUS' AND ${this.inOrBeforeYearFilter('a2."createdAt"', year)} AND
+      JOIN contract_activity a1 ON (c.id = a1."contractId" AND a1.type = 'STATUS')
+      LEFT OUTER JOIN contract_activity a2 ON (c.id = a2."contractId" AND a2.type = 'STATUS' AND
           (a1."createdAt" < a2."createdAt" OR (a1."createdAt" = a2."createdAt" AND a1.id < a2.id)))
-      WHERE (a2.id IS NULL AND a1."subType" IN ('CREATED', 'PROPOSED', 'SENT') )
+      WHERE (a2.id IS NULL AND a1."subType" IN ('CREATED', 'PROPOSED', 'SENT'))
     `);
   };
 
