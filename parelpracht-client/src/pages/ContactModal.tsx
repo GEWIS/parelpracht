@@ -18,6 +18,7 @@ import { formatTranslateStatus } from '../helpers/activity';
 import { getContractStatus } from '../stores/contract/selectors';
 import CompanyLink from '../components/entities/company/CompanyLink';
 import { TitleContext } from '../components/TitleContext';
+import { closeModal } from '../helpers/navigation';
 import { withRouter, WithRouter } from '../WithRouter';
 import ContactProps, { PartialContact } from '../components/entities/contact/ContactProps';
 
@@ -88,7 +89,7 @@ class ContactModal extends Component<Props> {
     if (params.companyId !== undefined) {
       this.props.fetchCompany(parseInt(params.companyId, 10));
     }
-    navigate(-1);
+    closeModal(navigate, params.companyId === undefined ? '/contact' : `/company/${params.companyId}`);
   };
 
   public render() {
