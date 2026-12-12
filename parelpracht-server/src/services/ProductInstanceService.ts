@@ -119,6 +119,10 @@ export default class ProductInstanceService {
       where: {
         productId: id,
       },
+      order: {
+        contract: { updatedAt: 'DESC' },
+        id: 'DESC',
+      },
     };
 
     return {
@@ -137,6 +141,10 @@ export default class ProductInstanceService {
       where: {
         productId: id,
         invoiceId: Not(IsNull()),
+      },
+      order: {
+        invoice: { updatedAt: 'DESC' },
+        id: 'DESC',
       },
     };
 
