@@ -1,12 +1,14 @@
 import {
   ActivityType,
   BaseActivity,
+  CompanyStatus,
   ContractActivity,
   ContractStatus,
   InvoiceActivity,
   InvoiceStatus,
   ProductInstanceActivity,
   ProductInstanceStatus,
+  ProductStatus,
 } from '../clients/server.generated';
 import { SingleEntities } from '../stores/single/single';
 import i18n from '../localization';
@@ -90,7 +92,7 @@ export function formatActivitySummary(
  * Get the status in a human readable format
  */
 export function formatTranslateStatus(
-  status: ContractStatus | InvoiceStatus | ProductInstanceStatus | undefined,
+  status: ContractStatus | InvoiceStatus | ProductInstanceStatus | CompanyStatus | ProductStatus | undefined,
 ): string {
   if (status === undefined) {
     return i18n.t('entities.status.unknown');

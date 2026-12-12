@@ -12,9 +12,9 @@ export interface Alert {
   message: any;
 }
 
-export interface Id {
+export type Id = {
   id: string;
-}
+};
 
 export interface TransientAlert extends Alert {
   displayTimeInMs?: number;

@@ -19,7 +19,7 @@ export enum SingleActionType {
   DeleteActivity = 'Single/DeleteActivity',
 }
 
-type SingleAction<A, S> = Action<string>;
+type SingleAction<_A, _S> = Action<string>;
 
 export type SingleFetchAction<S> = SingleAction<SingleActionType.Fetch, S> & {
   id: number;

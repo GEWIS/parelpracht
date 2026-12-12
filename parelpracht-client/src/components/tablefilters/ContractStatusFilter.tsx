@@ -14,7 +14,7 @@ function ContractStatusFilter({
   columnName = 'Status',
   table = Tables.Contracts,
 }: Props) {
-  const options = Object.values(ContractStatus).map((s: string, i) => {
+  const options = Object.values(ContractStatus).map((s, i) => {
     return { key: i, value: s, text: formatTranslateStatus(s) };
   });
 

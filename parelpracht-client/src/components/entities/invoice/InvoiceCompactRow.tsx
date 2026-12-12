@@ -14,7 +14,7 @@ interface Props {
   status: InvoiceStatus;
 }
 
-function InvoiceCompactRow(props: Props): JSX.Element {
+function InvoiceCompactRow(props: Props) {
   const { invoice, status } = props;
   if (invoice === undefined) return <Table.Row />;
   return (

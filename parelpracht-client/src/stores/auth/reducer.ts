@@ -1,6 +1,6 @@
 import ResourceStatus from '../resourceStatus';
 import * as actionCreators from './actionCreators';
-import { AuthActionType, AuthSetApiKey } from './actions';
+import { AuthActionType } from './actions';
 import { AuthState } from './state';
 
 const initialState: AuthState = {
