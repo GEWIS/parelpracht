@@ -50,6 +50,9 @@ export function setupSessionSupport(dataSource: DataSource, app: Express) {
       cleanupLimit: 2,
       limitSubquery: false,
       ttl: 84600,
+      // By default, a failed query marks the store as disconnected, which disables all sessions until a restart.
+      // The error itself is already passed on to express-session.
+      onError: () => {},
     }).connect(sessionRepo),
     secret: process.env.SESSION_SECRET!,
     resave: false,
@@ -151,5 +154,9 @@ if (process.env.NODE_ENV !== 'test') {
       // Enable timed events
       startEvents();
     })
-    .catch((e) => console.error(e));
+    .catch((e) => {
+      console.error(e);
+      // Open database connections would otherwise keep the process alive without a running server.
+      process.exit(1);
+    });
 }
