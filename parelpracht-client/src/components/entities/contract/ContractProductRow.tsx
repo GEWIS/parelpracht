@@ -1,4 +1,3 @@
-import { Component } from 'react';
 import { Checkbox, Table } from 'semantic-ui-react';
 import { ActivityType, ProductInstance, ProductInstanceStatus } from '../../../clients/server.generated';
 import './ContractComponent.scss';
@@ -7,9 +6,8 @@ import ProductInstanceLink from '../product/ProductInstanceLink';
 import { SingleEntities } from '../../../stores/single/single';
 import { formatTranslateStatus, getLastStatus } from '../../../helpers/activity';
 import InvoiceLink from '../invoice/InvoiceLink';
-import { WithRouter, withRouter } from '../../../WithRouter';
 
-interface Props extends WithRouter {
+interface Props {
   productInstance: ProductInstance;
 
   selectFunction: (id: number) => void;
@@ -27,45 +25,41 @@ function showRecentStatus(productInstance: ProductInstance): string {
   return sortedArray[0].subType!;
 }
 
-class ContractProductRow extends Component<Props> {
-  public render() {
-    const { productInstance, selectFunction, selected } = this.props;
-
-    let invoice;
-    if (productInstance.invoiceId) {
-      invoice = <InvoiceLink id={productInstance.invoiceId} short />;
-    }
-
-    return (
-      <Table.Row>
-        <Table.Cell collapsing>
-          <Checkbox
-            onChange={() => {
-              selectFunction(productInstance.id);
-            }}
-            disabled={
-              productInstance.invoiceId !== null ||
-              getLastStatus(productInstance.activities)?.subType === ProductInstanceStatus.CANCELLED
-            }
-            checked={selected}
-          />
-        </Table.Cell>
-        <Table.Cell>
-          <ProductInstanceLink
-            entityId={productInstance.contractId}
-            productId={productInstance.productId}
-            productInstanceId={productInstance.id}
-            entity={SingleEntities.Contract}
-            details={productInstance.details}
-          />
-        </Table.Cell>
-        <Table.Cell collapsing>{formatPriceDiscount(productInstance.discount)}</Table.Cell>
-        <Table.Cell collapsing>{formatPriceFull(productInstance.basePrice - productInstance.discount)}</Table.Cell>
-        <Table.Cell collapsing>{formatTranslateStatus(showRecentStatus(productInstance))}</Table.Cell>
-        <Table.Cell collapsing>{invoice}</Table.Cell>
-      </Table.Row>
-    );
+function ContractProductRow({ productInstance, selectFunction, selected }: Props) {
+  let invoice;
+  if (productInstance.invoiceId) {
+    invoice = <InvoiceLink id={productInstance.invoiceId} short />;
   }
+
+  return (
+    <Table.Row>
+      <Table.Cell collapsing>
+        <Checkbox
+          onChange={() => {
+            selectFunction(productInstance.id);
+          }}
+          disabled={
+            productInstance.invoiceId !== null ||
+            getLastStatus(productInstance.activities)?.subType === ProductInstanceStatus.CANCELLED
+          }
+          checked={selected}
+        />
+      </Table.Cell>
+      <Table.Cell>
+        <ProductInstanceLink
+          entityId={productInstance.contractId}
+          productId={productInstance.productId}
+          productInstanceId={productInstance.id}
+          entity={SingleEntities.Contract}
+          details={productInstance.details}
+        />
+      </Table.Cell>
+      <Table.Cell collapsing>{formatPriceDiscount(productInstance.discount)}</Table.Cell>
+      <Table.Cell collapsing>{formatPriceFull(productInstance.basePrice - productInstance.discount)}</Table.Cell>
+      <Table.Cell collapsing>{formatTranslateStatus(showRecentStatus(productInstance))}</Table.Cell>
+      <Table.Cell collapsing>{invoice}</Table.Cell>
+    </Table.Row>
+  );
 }
 
-export default withRouter(ContractProductRow);
+export default ContractProductRow;

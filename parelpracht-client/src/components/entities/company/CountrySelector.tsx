@@ -1,5 +1,5 @@
-import { Component, SyntheticEvent } from 'react';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { SyntheticEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Dropdown, DropdownProps, Form } from 'semantic-ui-react';
 import COUNTRY_OPTIONS from './countries.json';
 
@@ -10,41 +10,35 @@ interface Country {
   text: string;
 }
 
-interface Props extends WithTranslation {
+const countries: Country[] = COUNTRY_OPTIONS;
+
+interface Props {
   editing: boolean;
   country: string;
   updateValue: (e: SyntheticEvent<HTMLElement>, data: DropdownProps) => void;
   id: string;
 }
 
-class CountrySelector extends Component<Props> {
-  private readonly countries: Country[];
+function CountrySelector({ editing, country, updateValue, id }: Props) {
+  const { t } = useTranslation();
 
-  constructor(props: Props) {
-    super(props);
-    this.countries = COUNTRY_OPTIONS;
-  }
-
-  render() {
-    const { t } = this.props;
-    return (
-      <Form.Field disabled={!this.props.editing}>
-        <label htmlFor={this.props.id}>{t('entities.company.props.country')}</label>
-        <Dropdown
-          id={this.props.id}
-          placeholder={t('entities.company.props.country')}
-          fluid
-          search
-          selection
-          clearable
-          options={this.countries}
-          value={this.props.country}
-          lazyLoad
-          onChange={(e, data) => this.props.updateValue(e, data)}
-        />
-      </Form.Field>
-    );
-  }
+  return (
+    <Form.Field disabled={!editing}>
+      <label htmlFor={id}>{t('entities.company.props.country')}</label>
+      <Dropdown
+        id={id}
+        placeholder={t('entities.company.props.country')}
+        fluid
+        search
+        selection
+        clearable
+        options={countries}
+        value={country}
+        lazyLoad
+        onChange={(e, data) => updateValue(e, data)}
+      />
+    </Form.Field>
+  );
 }
 
-export default withTranslation()(CountrySelector);
+export default CountrySelector;

@@ -1,6 +1,6 @@
-import { Component } from 'react';
+import { useEffect, useState } from 'react';
 import { Dropdown, Grid, TabPane } from 'semantic-ui-react';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { Bar } from 'react-chartjs-2';
 import 'chartjs-plugin-annotation';
 import { ChartData, ChartOptions, TooltipItem } from 'chart.js';
@@ -8,48 +8,36 @@ import { AnalysisResultByYear, Client, Product } from '../../../clients/server.g
 import { DataSet } from '../../chart/CategoryLineChart';
 import { formatPriceFull } from '../../../helpers/monetary';
 
-interface Props extends WithTranslation {
+interface Props {
   product: Product;
 }
 
-interface State {
-  data?: AnalysisResultByYear[];
-  loading: boolean;
-  dataSetSelection: DataSet;
-}
+function ProductsContractedGraph({ product }: Props) {
+  const { t } = useTranslation();
+  const [data, setData] = useState<AnalysisResultByYear[] | undefined>(undefined);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [dataSetSelection, setDataSetSelection] = useState<DataSet>(DataSet.VALUES);
 
-class ProductsContractedGraph extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      data: undefined,
-      loading: true,
-      dataSetSelection: DataSet.VALUES,
-    };
-  }
-
-  componentDidMount() {
-    const { product } = this.props;
+  useEffect(() => {
+    let cancelled = false;
     const client = new Client();
     client
       .getProductStatistics(product.id)
-      .then((data) => {
-        this.setState({
-          data,
-          loading: false,
-        });
+      .then((result) => {
+        if (!cancelled) {
+          setData(result);
+          setLoading(false);
+        }
       })
       .catch(console.error);
-  }
 
-  changeDataset = (dataSet: DataSet) => {
-    this.setState({ dataSetSelection: dataSet });
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id]);
 
-  createBarChartDataObject = (data: AnalysisResultByYear[]): ChartData<'bar'> => {
-    const { t } = this.props;
-    const { dataSetSelection } = this.state;
-    const labels = data.map((x) => x.year);
+  const createBarChartDataObject = (analysisData: AnalysisResultByYear[]): ChartData<'bar'> => {
+    const labels = analysisData.map((x) => x.year);
 
     const result: ChartData<'bar'> = {
       labels,
@@ -67,7 +55,7 @@ class ProductsContractedGraph extends Component<Props, State> {
             borderWidth: 1,
             hoverBackgroundColor: 'rgba(255, 148, 128, 0.8)',
             hoverBorderColor: 'rgba(41, 48, 101, 1)',
-            data: data.map((x) => x.amount),
+            data: analysisData.map((x) => x.amount),
           },
         ];
         break;
@@ -81,7 +69,7 @@ class ProductsContractedGraph extends Component<Props, State> {
             borderWidth: 1,
             hoverBackgroundColor: 'rgba(255, 148, 128, 0.8)',
             hoverBorderColor: 'rgba(41, 48, 101, 1)',
-            data: data.map((x) => x.nrOfProducts),
+            data: analysisData.map((x) => x.nrOfProducts),
           },
         ];
         break;
@@ -90,10 +78,7 @@ class ProductsContractedGraph extends Component<Props, State> {
     return result;
   };
 
-  createBarChartOptionsObject = (): ChartOptions<'bar'> => {
-    const { t } = this.props;
-    const { product } = this.props;
-    const { dataSetSelection } = this.state;
+  const createBarChartOptionsObject = (): ChartOptions<'bar'> => {
     let options: ChartOptions<'bar'>;
     switch (dataSetSelection) {
       case DataSet.VALUES:
@@ -323,48 +308,43 @@ class ProductsContractedGraph extends Component<Props, State> {
     return options;
   };
 
-  render() {
-    const { t } = this.props;
-    const { data, loading, dataSetSelection } = this.state;
-
-    if (data === undefined || loading) {
-      return <TabPane loading={loading} />;
-    }
-
-    const chartData = this.createBarChartDataObject(data);
-    const chartOptions = this.createBarChartOptionsObject();
-
-    return (
-      <TabPane>
-        <Grid style={{ marginBottom: '1em' }}>
-          <Grid.Row columns={2}>
-            <Grid.Column textAlign="left">
-              <h3>{t('entities.product.contractedProducts')}</h3>
-            </Grid.Column>
-            <Grid.Column textAlign="right" verticalAlign="bottom" style={{ fontSize: '1.2em' }}>
-              <Dropdown
-                options={[
-                  { key: 1, value: DataSet.VALUES, text: t('entities.graph.label.value') },
-                  { key: 2, value: DataSet.AMOUNTS, text: t('entities.graph.label.amount') },
-                ]}
-                basic
-                value={dataSetSelection}
-                float="right"
-                style={{ marginLeft: '1em' }}
-                onChange={(_, d) => this.changeDataset(d.value as DataSet)}
-              />
-            </Grid.Column>
-          </Grid.Row>
-        </Grid>
-        <div>
-          <Bar data={chartData} options={chartOptions} redraw />
-        </div>
-        <p style={{ textAlign: 'center', fontStyle: 'italic', marginTop: '0.5em' }}>
-          {t('entities.product.warningFinancialYear')}
-        </p>
-      </TabPane>
-    );
+  if (data === undefined || loading) {
+    return <TabPane loading={loading} />;
   }
+
+  const chartData = createBarChartDataObject(data);
+  const chartOptions = createBarChartOptionsObject();
+
+  return (
+    <TabPane>
+      <Grid style={{ marginBottom: '1em' }}>
+        <Grid.Row columns={2}>
+          <Grid.Column textAlign="left">
+            <h3>{t('entities.product.contractedProducts')}</h3>
+          </Grid.Column>
+          <Grid.Column textAlign="right" verticalAlign="bottom" style={{ fontSize: '1.2em' }}>
+            <Dropdown
+              options={[
+                { key: 1, value: DataSet.VALUES, text: t('entities.graph.label.value') },
+                { key: 2, value: DataSet.AMOUNTS, text: t('entities.graph.label.amount') },
+              ]}
+              basic
+              value={dataSetSelection}
+              float="right"
+              style={{ marginLeft: '1em' }}
+              onChange={(_, d) => setDataSetSelection(d.value as DataSet)}
+            />
+          </Grid.Column>
+        </Grid.Row>
+      </Grid>
+      <div>
+        <Bar data={chartData} options={chartOptions} redraw />
+      </div>
+      <p style={{ textAlign: 'center', fontStyle: 'italic', marginTop: '0.5em' }}>
+        {t('entities.product.warningFinancialYear')}
+      </p>
+    </TabPane>
+  );
 }
 
-export default withTranslation()(ProductsContractedGraph);
+export default ProductsContractedGraph;
