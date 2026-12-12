@@ -1,8 +1,8 @@
-import { Component } from 'react';
+import { useEffect, useRef } from 'react';
 import { Modal } from 'semantic-ui-react';
-import { Dispatch } from 'redux';
-import { connect } from 'react-redux';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Product, ProductStatus, Roles } from '../clients/server.generated';
 import { RootState } from '../stores/store';
 import ProductProps from '../components/entities/product/ProductProps';
@@ -11,89 +11,70 @@ import AlertContainer from '../components/alerts/AlertContainer';
 import { SingleEntities } from '../stores/single/single';
 import { getSingle } from '../stores/single/selectors';
 import { clearSingle } from '../stores/single/actionCreators';
-import { TransientAlert } from '../stores/alerts/actions';
 import { showTransientAlert } from '../stores/alerts/actionCreators';
-import { TitleContext } from '../components/TitleContext';
+import { useTitle } from '../components/TitleContext';
 import { closeModal } from '../helpers/navigation';
-import { withRouter, WithRouter } from '../WithRouter';
 
-interface Props extends WithTranslation, WithRouter {
-  status: ResourceStatus;
+function ProductCreatePage() {
+  const { t } = useTranslation();
+  const { setTitle } = useTitle();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
 
-  clearProduct: () => void;
-  showTransientAlert: (alert: TransientAlert) => void;
-}
+  const status = useSelector((state: RootState) => getSingle<Product>(state, SingleEntities.Product).status);
+  const prevStatusRef = useRef(status);
 
-class ProductCreatePage extends Component<Props> {
-  componentDidMount() {
-    const { clearProduct, t } = this.props;
-    clearProduct();
-    document.title = t('pages.product.newProduct');
-  }
+  useEffect(() => {
+    dispatch(clearSingle(SingleEntities.Product));
+  }, [dispatch]);
 
-  componentDidUpdate(prevProps: Props) {
-    const { navigate } = this.props.router;
-    if (prevProps.status === ResourceStatus.SAVING && this.props.status === ResourceStatus.FETCHED) {
+  useEffect(() => {
+    setTitle(t('pages.product.newProduct'));
+  }, [setTitle, t]);
+
+  useEffect(() => {
+    if (prevStatusRef.current === ResourceStatus.SAVING && status === ResourceStatus.FETCHED) {
       navigate('/product');
-      this.props.showTransientAlert({
-        title: 'Success',
-        message: 'Product successfully created',
-        type: 'success',
-        displayTimeInMs: 3000,
-      });
+      dispatch(
+        showTransientAlert({
+          title: 'Success',
+          message: 'Product successfully created',
+          type: 'success',
+          displayTimeInMs: 3000,
+        }),
+      );
     }
-  }
+    prevStatusRef.current = status;
+  }, [status, navigate, dispatch]);
 
-  close = () => {
-    const { navigate } = this.props.router;
+  const close = () => {
     closeModal(navigate, '/product');
   };
 
-  public render() {
-    const product: Product = {
-      id: -1,
-      nameDutch: '',
-      nameEnglish: '',
-      targetPrice: 0,
-      status: ProductStatus.ACTIVE,
-      description: '',
-      categoryId: -1,
-      contractTextDutch: '',
-      contractTextEnglish: '',
-      deliverySpecificationDutch: '',
-      deliverySpecificationEnglish: '',
-      minTarget: 0,
-      maxTarget: 0,
-    } as Product;
+  const product: Product = {
+    id: -1,
+    nameDutch: '',
+    nameEnglish: '',
+    targetPrice: 0,
+    status: ProductStatus.ACTIVE,
+    description: '',
+    categoryId: -1,
+    contractTextDutch: '',
+    contractTextEnglish: '',
+    deliverySpecificationDutch: '',
+    deliverySpecificationEnglish: '',
+    minTarget: 0,
+    maxTarget: 0,
+  } as Product;
 
-    return (
-      <Modal onClose={this.close} open closeIcon dimmer="blurring" closeOnDimmerClick={false}>
-        <Modal.Content>
-          <AlertContainer />
-          <ProductProps
-            product={product}
-            create
-            onCancel={this.close}
-            canEdit={[Roles.ADMIN]}
-            canDelete={[Roles.ADMIN]}
-          />
-        </Modal.Content>
-      </Modal>
-    );
-  }
+  return (
+    <Modal onClose={close} open closeIcon dimmer="blurring" closeOnDimmerClick={false}>
+      <Modal.Content>
+        <AlertContainer />
+        <ProductProps product={product} create onCancel={close} canEdit={[Roles.ADMIN]} canDelete={[Roles.ADMIN]} />
+      </Modal.Content>
+    </Modal>
+  );
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    status: getSingle<Product>(state, SingleEntities.Product).status,
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  clearProduct: () => dispatch(clearSingle(SingleEntities.Product)),
-  showTransientAlert: (alert: TransientAlert) => dispatch(showTransientAlert(alert)),
-});
-
-ProductCreatePage.contextType = TitleContext;
-
-export default withTranslation()(withRouter(connect(mapStateToProps, mapDispatchToProps)(ProductCreatePage)));
+export default ProductCreatePage;

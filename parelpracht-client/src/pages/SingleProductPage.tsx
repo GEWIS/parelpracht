@@ -1,9 +1,8 @@
-import { Component } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { NavLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Breadcrumb, Container, Grid, Loader, Segment, Tab, TabPane } from 'semantic-ui-react';
-import { Dispatch } from 'redux';
-import { connect } from 'react-redux';
-import { WithTranslation, withTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { Product, Roles } from '../clients/server.generated';
 import { RootState } from '../stores/store';
 import ProductProps from '../components/entities/product/ProductProps';
@@ -14,7 +13,6 @@ import { SingleEntities } from '../stores/single/single';
 import { clearSingle, fetchSingle } from '../stores/single/actionCreators';
 import ActivitiesList from '../components/activities/ActivitiesList';
 import { GeneralActivity } from '../components/activities/GeneralActivity';
-import { TransientAlert } from '../stores/alerts/actions';
 import { showTransientAlert } from '../stores/alerts/actionCreators';
 import FilesList from '../components/files/FilesList';
 import ContractCompactTable from '../components/entities/contract/ContractCompactTable';
@@ -23,91 +21,25 @@ import ProductsContractedGraph from '../components/entities/product/ProductsCont
 import PricingTable from '../components/productpricing/PricingTable';
 import AuthorizationComponent from '../components/AuthorizationComponent';
 import { getLanguage } from '../localization';
-import { TitleContext } from '../components/TitleContext';
+import { useTitle } from '../components/TitleContext';
 import CreatePricing from '../components/productpricing/CreatePricing';
-import { WithRouter, withRouter } from '../WithRouter';
 import NotFound from './NotFound';
 
-interface Props extends WithTranslation, WithRouter {
-  product: Product | undefined;
-  status: ResourceStatus;
+function SingleProductPage() {
+  const { t } = useTranslation();
+  const { setTitle } = useTitle();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const params = useParams();
+  const dispatch = useDispatch();
 
-  fetchProduct: (id: number) => void;
-  clearProduct: () => void;
-  showTransientAlert: (alert: TransientAlert) => void;
-}
+  const product = useSelector((state: RootState) => getSingle<Product>(state, SingleEntities.Product).data);
+  const status = useSelector((state: RootState) => getSingle<Product>(state, SingleEntities.Product).status);
 
-interface State {
-  paneIndex: number;
-}
+  const fetchProduct = useCallback((id: number) => dispatch(fetchSingle(SingleEntities.Product, id)), [dispatch]);
 
-class SingleProductPage extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    const { location, navigate } = this.props.router;
-
-    const panes = this.getPanes();
-    let { hash } = location;
-    // If there is no hash, do not take the first (#) character
-    if (hash.length > 0) {
-      hash = hash.substr(1);
-    }
-    // Find the corresponding tab that has been selected
-    let index = panes.findIndex((p) => p.menuItem.toLowerCase() === hash.toLowerCase());
-    // If no parameter is given, or a parameter is given that does not exist,
-    // select the first one by default
-    if (index < 0) {
-      index = 0;
-      navigate(`#${panes[0].menuItem.toLowerCase()}`, { replace: true });
-    }
-
-    this.state = {
-      paneIndex: index,
-    };
-  }
-
-  componentDidMount() {
-    const { params } = this.props.router;
-
-    this.props.clearProduct();
-    if (params.productId) {
-      this.props.fetchProduct(Number.parseInt(params.productId, 10));
-    }
-  }
-
-  componentDidUpdate(prevProps: Readonly<Props>) {
-    const { product, status, t } = this.props;
-    const { navigate } = this.props.router;
-
-    if (product === undefined) {
-      document.title = t('entity.product');
-    } else if (getLanguage() === 'nl-NL') {
-      document.title = product.nameDutch;
-    } else {
-      document.title = product.nameEnglish;
-    }
-
-    if (status === ResourceStatus.EMPTY && prevProps.status === ResourceStatus.DELETING) {
-      navigate('/product');
-      this.props.showTransientAlert({
-        title: 'Success',
-        message: `Product ${prevProps.product?.nameEnglish} successfully deleted`,
-        type: 'success',
-        displayTimeInMs: 3000,
-      });
-    } else if (prevProps.status === ResourceStatus.SAVING && this.props.status === ResourceStatus.FETCHED) {
-      this.props.showTransientAlert({
-        title: 'Success',
-        message: `Properties of ${this.props.product?.nameEnglish} successfully updated.`,
-        type: 'success',
-        displayTimeInMs: 3000,
-      });
-    }
-  }
-
-  getPanes = () => {
-    const { t, product, fetchProduct, status } = this.props;
-    const panes = [
+  const getPanes = () => {
+    return [
       {
         menuItem: t('entity.contracts'),
         render: product
@@ -183,86 +115,130 @@ class SingleProductPage extends Component<Props, State> {
           : () => <TabPane />,
       },
     ];
-
-    return panes;
   };
 
-  public render() {
-    const { product, status, t } = this.props;
-    const { navigate } = this.props.router;
-    const { paneIndex } = this.state;
-    const useDutch = getLanguage() === 'nl-NL';
+  const panes = getPanes();
 
-    if (status === ResourceStatus.NOTFOUND) {
-      return <NotFound />;
+  const [paneIndex, setPaneIndex] = useState<number>(() => {
+    let { hash } = location;
+    if (hash.length > 0) {
+      hash = hash.substring(1);
     }
+    const index = panes.findIndex((p) => p.menuItem.toLowerCase() === hash.toLowerCase());
+    return index < 0 ? 0 : index;
+  });
 
+  useEffect(() => {
+    let { hash } = location;
+    if (hash.length > 0) {
+      hash = hash.substring(1);
+    }
+    const index = panes.findIndex((p) => p.menuItem.toLowerCase() === hash.toLowerCase());
+    if (index < 0) {
+      navigate(`#${panes[0].menuItem.toLowerCase()}`, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    dispatch(clearSingle(SingleEntities.Product));
+    if (params.productId) {
+      dispatch(fetchSingle(SingleEntities.Product, Number.parseInt(params.productId, 10)));
+    }
+  }, [params.productId, dispatch]);
+
+  const useDutch = getLanguage() === 'nl-NL';
+
+  useEffect(() => {
     if (product === undefined) {
-      return (
-        <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN]} notFound>
-          <Container style={{ paddingTop: '1em' }}>
-            <Loader content="Loading" active />
-          </Container>
-        </AuthorizationComponent>
+      setTitle(t('entity.product'));
+    } else if (useDutch) {
+      setTitle(product.nameDutch);
+    } else {
+      setTitle(product.nameEnglish);
+    }
+  }, [product, useDutch, setTitle, t]);
+
+  const prevStatusRef = useRef(status);
+  const prevProductRef = useRef(product);
+
+  useEffect(() => {
+    if (status === ResourceStatus.EMPTY && prevStatusRef.current === ResourceStatus.DELETING) {
+      navigate('/product');
+      dispatch(
+        showTransientAlert({
+          title: 'Success',
+          message: `Product ${prevProductRef.current?.nameEnglish} successfully deleted`,
+          type: 'success',
+          displayTimeInMs: 3000,
+        }),
+      );
+    } else if (prevStatusRef.current === ResourceStatus.SAVING && status === ResourceStatus.FETCHED) {
+      dispatch(
+        showTransientAlert({
+          title: 'Success',
+          message: `Properties of ${product?.nameEnglish} successfully updated.`,
+          type: 'success',
+          displayTimeInMs: 3000,
+        }),
       );
     }
+    prevStatusRef.current = status;
+    prevProductRef.current = product;
+  }, [status, product, navigate, dispatch]);
 
-    const panes = this.getPanes();
+  if (status === ResourceStatus.NOTFOUND) {
+    return <NotFound />;
+  }
 
+  if (product === undefined) {
     return (
       <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN]} notFound>
-        <Segment style={{ backgroundColor: 'rgba(255, 255, 255, 0.95)' }} vertical basic>
-          <Container>
-            <Breadcrumb
-              icon="right angle"
-              sections={[
-                { key: 'Products', content: <NavLink to="/product">{t('entity.products')}</NavLink> },
-                { key: 'Product', content: useDutch ? product.nameDutch : product.nameEnglish, active: true },
-              ]}
-            />
-          </Container>
-        </Segment>
-        <Container style={{ marginTop: '1.25em' }}>
-          <ProductSummary product={product} />
-          <Grid columns={2} stackable>
-            <Grid.Column width={10}>
-              <Tab
-                panes={panes}
-                menu={{ pointing: true, inverted: true }}
-                onTabChange={(_, data) => {
-                  this.setState({ paneIndex: data.activeIndex! as number });
-                  navigate(`#${(data.panes![data.activeIndex! as number].menuItem as string).toLowerCase()}`, {
-                    replace: true,
-                  });
-                }}
-                activeIndex={paneIndex}
-              />
-            </Grid.Column>
-            <Grid.Column width={6}>
-              <Segment secondary style={{ backgroundColor: 'rgba(243, 244, 245, 0.98)' }}>
-                <ProductProps product={product} canEdit={[Roles.ADMIN]} canDelete={[Roles.ADMIN]} />
-              </Segment>
-            </Grid.Column>
-          </Grid>
+        <Container style={{ paddingTop: '1em' }}>
+          <Loader content="Loading" active />
         </Container>
       </AuthorizationComponent>
     );
   }
+
+  return (
+    <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN]} notFound>
+      <Segment style={{ backgroundColor: 'rgba(255, 255, 255, 0.95)' }} vertical basic>
+        <Container>
+          <Breadcrumb
+            icon="right angle"
+            sections={[
+              { key: 'Products', content: <NavLink to="/product">{t('entity.products')}</NavLink> },
+              { key: 'Product', content: useDutch ? product.nameDutch : product.nameEnglish, active: true },
+            ]}
+          />
+        </Container>
+      </Segment>
+      <Container style={{ marginTop: '1.25em' }}>
+        <ProductSummary product={product} />
+        <Grid columns={2} stackable>
+          <Grid.Column width={10}>
+            <Tab
+              panes={panes}
+              menu={{ pointing: true, inverted: true }}
+              onTabChange={(_, data) => {
+                setPaneIndex(data.activeIndex! as number);
+                navigate(`#${(data.panes![data.activeIndex! as number].menuItem as string).toLowerCase()}`, {
+                  replace: true,
+                });
+              }}
+              activeIndex={paneIndex}
+            />
+          </Grid.Column>
+          <Grid.Column width={6}>
+            <Segment secondary style={{ backgroundColor: 'rgba(243, 244, 245, 0.98)' }}>
+              <ProductProps product={product} canEdit={[Roles.ADMIN]} canDelete={[Roles.ADMIN]} />
+            </Segment>
+          </Grid.Column>
+        </Grid>
+      </Container>
+    </AuthorizationComponent>
+  );
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    product: getSingle<Product>(state, SingleEntities.Product).data,
-    status: getSingle<Product>(state, SingleEntities.Product).status,
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  fetchProduct: (id: number) => dispatch(fetchSingle(SingleEntities.Product, id)),
-  clearProduct: () => dispatch(clearSingle(SingleEntities.Product)),
-  showTransientAlert: (alert: TransientAlert) => dispatch(showTransientAlert(alert)),
-});
-
-SingleProductPage.contextType = TitleContext;
-
-export default withTranslation()(withRouter(connect(mapStateToProps, mapDispatchToProps)(SingleProductPage)));
+export default SingleProductPage;

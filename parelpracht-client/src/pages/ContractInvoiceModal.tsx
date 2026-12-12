@@ -1,8 +1,7 @@
-import { Component } from 'react';
+import { useState } from 'react';
 import { Button, Dropdown, Icon, Modal } from 'semantic-ui-react';
-import { connect } from 'react-redux';
-import { Dispatch } from 'redux';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import {
   Body as SBody,
   Client,
@@ -16,163 +15,139 @@ import { SummaryCollections } from '../stores/summaries/summaries';
 import { getSummaryCollection } from '../stores/summaries/selectors';
 import { createSingle, fetchSingle } from '../stores/single/actionCreators';
 import { SingleEntities } from '../stores/single/single';
-import { WithRouter, withRouter } from '../WithRouter';
 
-interface Props extends WithTranslation, WithRouter {
+interface Props {
   contract: Contract;
   productInstanceIds: number[];
   clearSelection: () => void;
-  invoices: InvoiceSummary[];
-  createInvoice: (invoice: InvoiceCreateParams) => void;
-  fetchContract: (id: number) => void;
 }
 
-interface State {
-  open: boolean;
-  selectedInvoice: number | undefined;
-  loading: boolean;
-}
+function ContractInvoiceModal({ contract, productInstanceIds, clearSelection }: Props) {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const invoices = useSelector(
+    (state: RootState) => getSummaryCollection<InvoiceSummary>(state, SummaryCollections.Invoices).options,
+  );
 
-class ContractInvoiceModal extends Component<Props, State> {
-  public constructor(props: Props) {
-    super(props);
-    this.state = {
-      open: false,
-      selectedInvoice: -1,
-      loading: false,
-    };
-  }
+  const [open, setOpen] = useState<boolean>(false);
+  const [selectedInvoice, setSelectedInvoice] = useState<number | undefined>(-1);
+  const [loading, setLoading] = useState<boolean>(false);
 
-  save = async () => {
-    const { contract, productInstanceIds, createInvoice, fetchContract, clearSelection } = this.props;
-    this.setState({ loading: true });
+  const save = async () => {
+    setLoading(true);
 
-    if (this.state.selectedInvoice === -1) {
-      createInvoice(
-        new InvoiceCreateParams({
-          title: contract.title,
-          companyId: contract.companyId,
-          productInstanceIds,
-        }),
+    if (selectedInvoice === -1) {
+      dispatch(
+        createSingle(
+          SingleEntities.Invoice,
+          new InvoiceCreateParams({
+            title: contract.title,
+            companyId: contract.companyId,
+            productInstanceIds,
+          }),
+        ),
       );
-    } else if (this.state.selectedInvoice !== undefined) {
+    } else if (selectedInvoice !== undefined) {
       const client = new Client();
       await Promise.all(
-        this.props.productInstanceIds.map((x) => {
-          return client.addProductToInvoice(this.state.selectedInvoice!, new SBody({ productId: x }));
+        productInstanceIds.map((x) => {
+          return client.addProductToInvoice(selectedInvoice, new SBody({ productId: x }));
         }),
       );
-      fetchContract(contract.id);
+      dispatch(fetchSingle(SingleEntities.Contract, contract.id));
     }
     clearSelection();
-    this.setState({ open: false, loading: false });
+    setOpen(false);
+    setLoading(false);
   };
 
-  public render() {
-    const { invoices, contract, t } = this.props;
-    const { loading, selectedInvoice } = this.state;
-    const availableInvoices = invoices.filter((i) => {
-      return (
-        i.companyId === contract.companyId &&
-        (i.status === InvoiceStatus.CREATED || i.status === InvoiceStatus.PROPOSED)
-      );
-    });
-    const dropdownOptions = [
-      { key: -1, text: t('pages.contract.products.createNewInvoice'), value: -1 },
-      ...availableInvoices.map((x) => ({
-        key: x.id,
-        description: `F${x.id.toString()}`,
-        text: x.title,
-        value: x.id,
-      })),
-    ];
-
-    dropdownOptions.push();
-
-    const header =
-      this.props.productInstanceIds.length === 1
-        ? t('pages.contract.products.addSingleToInvoice')
-        : t('pages.contract.products.addToInvoice', { amount: this.props.productInstanceIds.length });
-
-    const dropdown = (
-      <Dropdown
-        placeholder={t('entity.invoice')}
-        search
-        selection
-        options={dropdownOptions}
-        value={selectedInvoice}
-        onChange={(_, data) => this.setState({ selectedInvoice: Number(data.value) })}
-      />
-    );
-
-    const trigger = (
-      <Button
-        icon
-        labelPosition="left"
-        floated="right"
-        style={{ marginTop: '-0.5em' }}
-        basic
-        disabled={this.props.productInstanceIds.length === 0}
-      >
-        <Icon name="money bill alternate outline" />
-        {header}
-      </Button>
-    );
-
+  const availableInvoices = invoices.filter((i) => {
     return (
-      <Modal
-        onClose={() => {
-          this.setState({ open: false });
-        }}
-        onOpen={() => {
-          this.setState({ open: true });
-        }}
-        closeIcon
-        open={this.state.open}
-        dimmer="blurring"
-        size="tiny"
-        trigger={trigger}
-      >
-        <Modal.Header>
-          {header}
-          <Button
-            icon
-            labelPosition="left"
-            color="green"
-            floated="right"
-            onClick={() => {
-              this.save().catch(console.error);
-            }}
-            loading={loading}
-          >
-            <Icon name="save" />
-            {t('buttons.save')}
-          </Button>
-          <Button
-            icon
-            floated="right"
-            onClick={() => {
-              this.setState({ open: false });
-            }}
-          >
-            {t('buttons.cancel')}
-          </Button>
-        </Modal.Header>
-        <Modal.Content attached="bottom">{dropdown}</Modal.Content>
-      </Modal>
+      i.companyId === contract.companyId && (i.status === InvoiceStatus.CREATED || i.status === InvoiceStatus.PROPOSED)
     );
-  }
+  });
+  const dropdownOptions = [
+    { key: -1, text: t('pages.contract.products.createNewInvoice'), value: -1 },
+    ...availableInvoices.map((x) => ({
+      key: x.id,
+      description: `F${x.id.toString()}`,
+      text: x.title,
+      value: x.id,
+    })),
+  ];
+
+  const header =
+    productInstanceIds.length === 1
+      ? t('pages.contract.products.addSingleToInvoice')
+      : t('pages.contract.products.addToInvoice', { amount: productInstanceIds.length });
+
+  const dropdown = (
+    <Dropdown
+      placeholder={t('entity.invoice')}
+      search
+      selection
+      options={dropdownOptions}
+      value={selectedInvoice}
+      onChange={(_, data) => setSelectedInvoice(Number(data.value))}
+    />
+  );
+
+  const trigger = (
+    <Button
+      icon
+      labelPosition="left"
+      floated="right"
+      style={{ marginTop: '-0.5em' }}
+      basic
+      disabled={productInstanceIds.length === 0}
+    >
+      <Icon name="money bill alternate outline" />
+      {header}
+    </Button>
+  );
+
+  return (
+    <Modal
+      onClose={() => {
+        setOpen(false);
+      }}
+      onOpen={() => {
+        setOpen(true);
+      }}
+      closeIcon
+      open={open}
+      dimmer="blurring"
+      size="tiny"
+      trigger={trigger}
+    >
+      <Modal.Header>
+        {header}
+        <Button
+          icon
+          labelPosition="left"
+          color="green"
+          floated="right"
+          onClick={() => {
+            save().catch(console.error);
+          }}
+          loading={loading}
+        >
+          <Icon name="save" />
+          {t('buttons.save')}
+        </Button>
+        <Button
+          icon
+          floated="right"
+          onClick={() => {
+            setOpen(false);
+          }}
+        >
+          {t('buttons.cancel')}
+        </Button>
+      </Modal.Header>
+      <Modal.Content attached="bottom">{dropdown}</Modal.Content>
+    </Modal>
+  );
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    invoices: getSummaryCollection<InvoiceSummary>(state, SummaryCollections.Invoices).options,
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  createInvoice: (invoice: InvoiceCreateParams) => dispatch(createSingle(SingleEntities.Invoice, invoice)),
-  fetchContract: (id: number) => dispatch(fetchSingle(SingleEntities.Contract, id)),
-});
-
-export default withTranslation()(withRouter(connect(mapStateToProps, mapDispatchToProps)(ContractInvoiceModal)));
+export default ContractInvoiceModal;

@@ -1,8 +1,8 @@
-import { Component } from 'react';
+import { useEffect, useRef } from 'react';
 import { Modal, Segment } from 'semantic-ui-react';
-import { Dispatch } from 'redux';
-import { connect } from 'react-redux';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Gender, Roles, User } from '../clients/server.generated';
 import { RootState } from '../stores/store';
 import UserProps from '../components/entities/user/UserProps';
@@ -10,70 +10,58 @@ import ResourceStatus from '../stores/resourceStatus';
 import AlertContainer from '../components/alerts/AlertContainer';
 import { SingleEntities } from '../stores/single/single';
 import { getSingle } from '../stores/single/selectors';
-import { clearSingle, fetchSingle } from '../stores/single/actionCreators';
-import { TitleContext } from '../components/TitleContext';
-import { withRouter, WithRouter } from '../WithRouter';
+import { clearSingle } from '../stores/single/actionCreators';
+import { useTitle } from '../components/TitleContext';
 
-interface Props extends WithTranslation, WithRouter {
-  status: ResourceStatus;
+function UserCreatePage() {
+  const { t } = useTranslation();
+  const { setTitle } = useTitle();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
 
-  clearUser: () => void;
-}
+  const status = useSelector((state: RootState) => getSingle<User>(state, SingleEntities.User).status);
+  const prevStatusRef = useRef(status);
 
-class UserCreatePage extends Component<Props> {
-  componentDidMount() {
-    const { clearUser, t } = this.props;
-    clearUser();
-    document.title = t('pages.user.newUser');
-  }
+  useEffect(() => {
+    dispatch(clearSingle(SingleEntities.User));
+  }, [dispatch]);
 
-  componentDidUpdate(prevProps: Props) {
-    if (prevProps.status === ResourceStatus.SAVING && this.props.status === ResourceStatus.FETCHED) {
-      this.close();
+  useEffect(() => {
+    setTitle(t('pages.user.newUser'));
+  }, [setTitle, t]);
+
+  useEffect(() => {
+    if (prevStatusRef.current === ResourceStatus.SAVING && status === ResourceStatus.FETCHED) {
+      navigate('/users');
     }
-  }
+    prevStatusRef.current = status;
+  }, [status, navigate]);
 
-  close = () => {
-    const { navigate } = this.props.router;
+  const close = () => {
     navigate('/users');
   };
 
-  public render() {
-    const user: User = {
-      id: 0,
-      firstName: '',
-      lastNamePreposition: '',
-      lastName: '',
-      email: '',
-      replyToEmail: '',
-      gender: Gender.UNKNOWN,
-      function: '',
-      comment: '',
-      roles: [],
-    } as unknown as User;
+  const user: User = {
+    id: 0,
+    firstName: '',
+    lastNamePreposition: '',
+    lastName: '',
+    email: '',
+    replyToEmail: '',
+    gender: Gender.UNKNOWN,
+    function: '',
+    comment: '',
+    roles: [],
+  } as unknown as User;
 
-    return (
-      <Modal onClose={this.close} open dimmer="blurring" closeOnDimmerClick={false} size="tiny">
-        <Segment>
-          <AlertContainer />
-          <UserProps user={user} create onCancel={this.close} canEdit={[Roles.GENERAL]} />
-        </Segment>
-      </Modal>
-    );
-  }
+  return (
+    <Modal onClose={close} open dimmer="blurring" closeOnDimmerClick={false} size="tiny">
+      <Segment>
+        <AlertContainer />
+        <UserProps user={user} create onCancel={close} canEdit={[Roles.GENERAL]} />
+      </Segment>
+    </Modal>
+  );
 }
 
-const mapStateToProps = (state: RootState) => {
-  return {
-    status: getSingle<User>(state, SingleEntities.User).status,
-  };
-};
-
-const mapDispatchToProps = (dispatch: Dispatch) => ({
-  fetchUser: (id: number) => dispatch(fetchSingle(SingleEntities.User, id)),
-  clearUser: () => dispatch(clearSingle(SingleEntities.User)),
-});
-
-UserCreatePage.contextType = TitleContext;
-
-export default withTranslation()(withRouter(connect(mapStateToProps, mapDispatchToProps)(UserCreatePage)));
+export default UserCreatePage;
