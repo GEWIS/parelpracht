@@ -2,8 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { loginAs, anonAgent } from './agent';
 import { createCompany } from './factories/company';
 import { createContact } from './factories/contact';
+import { addContractStatus, addProductInstance, addProductInstanceStatus, createContract } from './factories/contract';
+import { createInvoice } from './factories/invoice';
+import { createProduct } from './factories/product';
+import type { Company } from '../src/entity/Company';
+import type { ProductInstance } from '../src/entity/ProductInstance';
 import { Roles } from '../src/entity/enums/Roles';
 import { CompanyStatus } from '../src/entity/enums/CompanyStatus';
+import { ContractStatus } from '../src/entity/enums/ContractStatus';
+import type { ListOrFilter } from '../src/controllers/ListParams';
 import type { CompanyParams } from '../src/services/CompanyService';
 
 function companyPayload(overrides: Partial<CompanyParams> = {}): CompanyParams {
@@ -15,6 +22,30 @@ function companyPayload(overrides: Partial<CompanyParams> = {}): CompanyParams {
     addressCountry: 'Netherlands',
     ...overrides,
   };
+}
+
+async function createCompanyWithContract(name: string, statuses?: ContractStatus[]) {
+  await createInsightsContract(await createCompany({ name }), statuses);
+}
+
+async function createInsightsContract(
+  company: Company,
+  statuses: ContractStatus[] = [ContractStatus.CREATED],
+  productOverrides: Partial<ProductInstance> = {},
+  title?: string,
+) {
+  const { contract, user } = await createContract({ company, overrides: title ? { title } : {} });
+  const product = await addProductInstance(contract.id, productOverrides);
+  for (const status of statuses) {
+    await addContractStatus(contract.id, user.id, status);
+  }
+  await addProductInstanceStatus(product.id, user.id);
+}
+
+async function createInvoicedContract(name: string, startDate: Date) {
+  const company = await createCompany({ name });
+  const { invoice } = await createInvoice({ company, overrides: { startDate } });
+  await createInsightsContract(company, undefined, { invoiceId: invoice.id });
 }
 
 describe('CompanyController', () => {
@@ -43,6 +74,175 @@ describe('CompanyController', () => {
 
       expect(res.body.count).toBe(1);
       expect(res.body.list[0].name).toBe('Searchable Unique Name');
+    });
+  });
+
+  describe('POST /api/company/extensive (insights)', () => {
+    const sorting = { column: 'companyName', direction: 'ASC' };
+    const names = (res: { body: { list: { name: string }[] } }) => res.body.list.map(({ name }) => name);
+    const filteredNames = async (filters: ListOrFilter[], search?: string) => {
+      const { agent } = await loginAs();
+      const res = await agent.post('/api/company/extensive').send({ sorting, filters, search, skip: 0 }).expect(200);
+      expect(res.body.count).toBe(res.body.list.length);
+      expect(res.body.extra.nrOfProducts).toBe(res.body.list.length);
+      return names(res);
+    };
+
+    it('returns every company exactly once across pages', async () => {
+      await createCompanyWithContract('Alpha Co');
+      await createCompanyWithContract('Beta Co');
+      await createCompanyWithContract('Gamma Co');
+      const { agent } = await loginAs();
+
+      const first = await agent.post('/api/company/extensive').send({ sorting, skip: 0, take: 2 }).expect(200);
+      const second = await agent.post('/api/company/extensive').send({ sorting, skip: 2, take: 2 }).expect(200);
+
+      expect(first.body.count).toBe(3);
+      expect(names(first)).toEqual(['Alpha Co', 'Beta Co']);
+      expect(names(second)).toEqual(['Gamma Co']);
+    });
+
+    it.each([
+      ['ASC', ['Alpha Co', 'Beta Co'], ['Gamma Co']],
+      ['DESC', ['Gamma Co', 'Beta Co'], ['Alpha Co']],
+    ])('sorts by name across pages (%s)', async (direction, firstPage, secondPage) => {
+      await createCompanyWithContract('Gamma Co');
+      await createCompanyWithContract('Alpha Co');
+      await createCompanyWithContract('Beta Co');
+      const { agent } = await loginAs();
+      const params = { sorting: { column: 'companyName', direction }, take: 2 };
+
+      const first = await agent
+        .post('/api/company/extensive')
+        .send({ ...params, skip: 0 })
+        .expect(200);
+      const second = await agent
+        .post('/api/company/extensive')
+        .send({ ...params, skip: 2 })
+        .expect(200);
+
+      expect(names(first)).toEqual(firstPage);
+      expect(names(second)).toEqual(secondPage);
+    });
+
+    it('keeps the contracts of companies with the same name together', async () => {
+      const [one, two] = [await createCompany({ name: 'Same Co' }), await createCompany({ name: 'Same Co' })];
+      for (const company of [one, two, one]) {
+        await createInsightsContract(company);
+      }
+      const { agent } = await loginAs();
+
+      const res = await agent.post('/api/company/extensive').send({ sorting, skip: 0, take: 10 }).expect(200);
+
+      expect(res.body.list.map(({ id }: { id: number }) => id)).toEqual([one.id, two.id]);
+      expect(res.body.list[0].contracts).toHaveLength(2);
+    });
+
+    it('returns all companies when take is omitted', async () => {
+      await createCompanyWithContract('Alpha Co');
+      await createCompanyWithContract('Beta Co');
+      const { agent } = await loginAs();
+
+      const res = await agent.post('/api/company/extensive').send({ sorting, skip: 0 }).expect(200);
+
+      expect(names(res)).toEqual(['Alpha Co', 'Beta Co']);
+    });
+
+    it('fills pages with companies whose current contract status matches the filter', async () => {
+      await createCompanyWithContract('Alpha Co', [ContractStatus.CREATED, ContractStatus.PROPOSED]);
+      await createCompanyWithContract('Beta Co');
+      const { agent } = await loginAs();
+
+      const res = await agent
+        .post('/api/company/extensive')
+        .send({ sorting, filters: [{ column: 'status2', values: [ContractStatus.CREATED] }], skip: 0, take: 1 })
+        .expect(200);
+
+      expect(res.body.count).toBe(1);
+      expect(names(res)).toEqual(['Beta Co']);
+    });
+
+    it('filters on product category', async () => {
+      const [events, online] = [await createProduct(), await createProduct()];
+      await createInsightsContract(await createCompany({ name: 'Alpha Co' }), undefined, { productId: events.id });
+      await createInsightsContract(await createCompany({ name: 'Beta Co' }), undefined, { productId: online.id });
+      await createCompanyWithContract('Gamma Co');
+
+      expect(await filteredNames([{ column: 'categoryId', values: [events.categoryId] }])).toEqual(['Alpha Co']);
+      expect(await filteredNames([{ column: 'categoryId', values: [events.categoryId, online.categoryId] }])).toEqual([
+        'Alpha Co',
+        'Beta Co',
+      ]);
+    });
+
+    it('filters on the date the contract was confirmed, also when it is finished since', async () => {
+      const { CREATED, CONFIRMED, FINISHED } = ContractStatus;
+      await createCompanyWithContract('Alpha Co', [CREATED, CONFIRMED, FINISHED]);
+      await createCompanyWithContract('Beta Co', [CREATED]);
+      const day = 24 * 60 * 60 * 1000;
+      const [yesterday, tomorrow, later] = [-day, day, 2 * day].map((d) => new Date(Date.now() + d).toISOString());
+
+      expect(await filteredNames([{ column: 'confirmedDate', values: [yesterday, tomorrow] }])).toEqual(['Alpha Co']);
+      expect(await filteredNames([{ column: 'confirmedDate', values: [tomorrow, later] }])).toEqual([]);
+    });
+
+    it('filters on invoice date, including the start and excluding the end of the period', async () => {
+      const [start, end] = [new Date(2024, 2, 1), new Date(2024, 3, 1)];
+      await createInvoicedContract('Alpha Co', new Date(start.getTime() - 1000));
+      await createInvoicedContract('Beta Co', start);
+      await createInvoicedContract('Gamma Co', new Date(end.getTime() - 1000));
+      await createInvoicedContract('Delta Co', end);
+      await createCompanyWithContract('Epsilon Co');
+
+      expect(
+        await filteredNames([{ column: 'invoiceDate', values: [start.toISOString(), end.toISOString()] }]),
+      ).toEqual(['Beta Co', 'Gamma Co']);
+    });
+
+    it.each([
+      ['company name', 'alpha', ['Alpha Co']],
+      ['contract title', 'sponsor', ['Beta Co']],
+      ['English product name', 'LUNCH', ['Alpha Co']],
+      ['Dutch product name', 'bedrijfs', ['Beta Co']],
+      ['words from different fields', ' lecture  alpha ', ['Alpha Co']],
+      ['words that never match together', 'lecture beta', []],
+      ['quotes', `O'Neill "Data"`, [`O'Neill "Data" :search0`]],
+      ['nothing but spaces', '  ', ['Alpha Co', 'Beta Co', `O'Neill "Data" :search0`]],
+    ])('searches on %s', async (_, search, expected) => {
+      const lecture = await createProduct({ nameEnglish: 'Lunch lecture', nameDutch: 'Lunchlezing' });
+      const visit = await createProduct({ nameEnglish: 'Company visit', nameDutch: 'Bedrijfsbezoek' });
+      const alpha = await createCompany({ name: 'Alpha Co' });
+      const beta = await createCompany({ name: 'Beta Co' });
+      const quoted = await createCompany({ name: `O'Neill "Data" :search0` });
+      await createInsightsContract(alpha, undefined, { productId: lecture.id }, 'Career event');
+      await createInsightsContract(beta, undefined, { productId: visit.id }, 'Sponsorship');
+      await createInsightsContract(quoted, undefined, {}, 'Other');
+
+      expect(await filteredNames([], search)).toEqual(expected);
+    });
+
+    it('combines search with filters', async () => {
+      const [events, online] = [await createProduct(), await createProduct()];
+      const company = await createCompany({ name: 'Alpha Co' });
+      await createInsightsContract(company, undefined, { productId: events.id });
+      await createInsightsContract(company, undefined, { productId: online.id });
+
+      const filters = [{ column: 'categoryId', values: [events.categoryId] }];
+      expect(await filteredNames(filters, 'alpha')).toEqual(['Alpha Co']);
+      expect(await filteredNames(filters, 'beta')).toEqual([]);
+    });
+
+    it.each([
+      ['categoryId', ["1') OR ('1' = '1"]],
+      ['confirmedDate', ['not a date', '2024-01-01T00:00:00.000Z']],
+      ['invoiceDate', ['2024-01-01T00:00:00.000Z']],
+    ])('rejects invalid %s filter values (400)', async (column, values) => {
+      const { agent } = await loginAs();
+
+      await agent
+        .post('/api/company/extensive')
+        .send({ sorting, filters: [{ column, values }] })
+        .expect(400);
     });
   });
 

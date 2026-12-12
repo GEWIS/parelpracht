@@ -6,6 +6,7 @@ import { ContractStatus } from '../entity/enums/ContractStatus';
 import { InvoiceStatus } from '../entity/enums/InvoiceStatus';
 import { ContractSummary, InvoiceSummary } from '../entity/Summaries';
 import { ProductInstanceStatus } from '../entity/enums/ProductActivityStatus';
+import { DateUtils } from 'typeorm/util/DateUtils';
 import AppDataSource from '../database';
 import { currentFinancialYear } from './timestamp';
 import { ApiError, HTTPStatus } from './error';
@@ -82,6 +83,11 @@ interface MegaTableFilters {
   status: string;
   status2: string;
   product: string;
+  category: string;
+  confirmedDate: string;
+  invoiceDate: string;
+  search: string;
+  parameters: Record<string, string>;
 }
 
 /**
@@ -202,13 +208,25 @@ export default class RawQueries {
     return `${this.extractYear(column)} IN ${arrayToQueryArray(years.map(toString))}`;
   }
 
-  private postProcessing(query: string) {
+  private inPeriodFilter(column: string, period: string[], msg: string): string {
+    const dates = period.map((d) => new Date(d));
+    if (dates.length !== 2 || dates.some((d) => Number.isNaN(d.getTime()))) {
+      throw new ApiError(HTTPStatus.BadRequest, msg);
+    }
+    // TypeORM stores dates in UTC in SQLite, but in local time in the other databases
+    const [start, end] = dates.map((d) =>
+      this.database === 'sqlite' ? DateUtils.mixedDateToUtcDatetimeString(d) : DateUtils.mixedDateToDatetimeString(d),
+    );
+    return `${column} >= '${start}' AND ${column} < '${end}'`;
+  }
+
+  private postProcessing(query: string, parameters: Record<string, string> = {}) {
     let q = query;
     if (this.database === 'mysql') {
       q = q.split('"').join('');
       q = replaceAll(q, 'current_date', 'current_date()');
     }
-    return AppDataSource.manager.query(q);
+    return AppDataSource.manager.query(...AppDataSource.driver.escapeQueryWithParameters(q, parameters, {}));
   }
 
   getContractSummaries = (): Promise<ContractSummary[]> => {
@@ -239,6 +257,7 @@ export default class RawQueries {
 
   private processFilters(lp: ListParams): MegaTableFilters {
     let [company, product, status, status2, invoice] = ['', '', '', '', ''];
+    let [category, confirmedDate, invoiceDate] = ['', '', ''];
 
     if (lp.filters) {
       lp.filters?.forEach((f) => {
@@ -249,6 +268,21 @@ export default class RawQueries {
         if (f.column === 'productId') {
           arrayNumberError(f.values, 'ProductID is not a number');
           product = `AND p."productId" IN ${arrayToQueryArray(f.values)}`;
+        }
+        if (f.column === 'categoryId') {
+          const ids = f.values.map(Number);
+          arrayNumberError(ids, 'CategoryID is not a number');
+          category = `AND p."productId" IN (SELECT id FROM product WHERE "categoryId" IN ${arrayToQueryArray(ids)})`;
+        }
+        if (f.column === 'confirmedDate') {
+          const period = this.inPeriodFilter('"createdAt"', f.values, 'Confirmed date is not a valid period');
+          confirmedDate = `AND contract.id IN (
+            SELECT "contractId" FROM contract_activity
+            WHERE type = 'STATUS' AND "subType" = '${ContractStatus.CONFIRMED}' AND ${period}
+          )`;
+        }
+        if (f.column === 'invoiceDate') {
+          invoiceDate = `AND ${this.inPeriodFilter('invoice."startDate"', f.values, 'Invoice date is not a valid period')}`;
         }
         if (f.column === 'status') {
           arrayLetterError(f.values, 'Status is not letter-only');
@@ -279,19 +313,39 @@ export default class RawQueries {
       });
     }
 
+    const terms = lp.search?.split(/\s+/).filter((term) => term !== '') ?? [];
+    const parameters = Object.fromEntries(terms.map((term, i) => [`search${i}`, `%${term}%`]));
+    const search = Object.keys(parameters)
+      .map(
+        (key) => `AND (
+          LOWER(contract.title) LIKE LOWER(:${key})
+          OR contract."companyId" IN (SELECT id FROM company WHERE LOWER(name) LIKE LOWER(:${key}))
+          OR p."productId" IN (
+            SELECT id FROM product WHERE LOWER("nameDutch") LIKE LOWER(:${key}) OR LOWER("nameEnglish") LIKE LOWER(:${key})
+          )
+        )`,
+      )
+      .join(' ');
+
     return {
       company,
       product,
       status,
       status2,
       invoice,
+      category,
+      confirmedDate,
+      invoiceDate,
+      search,
+      parameters,
     };
   }
 
   getContractWithProductsAndTheirStatusesCount = async (lp: ListParams): Promise<number> => {
     const filters = this.processFilters(lp);
 
-    const result = await this.postProcessing(`
+    const result = await this.postProcessing(
+      `
       SELECT COUNT(DISTINCT contract."companyId") as count
       FROM product_instance p
       JOIN product_instance_activity a1 ON (p.id = a1."productInstanceId" AND a1.type = 'STATUS' ${filters.status})
@@ -304,15 +358,18 @@ export default class RawQueries {
         (b1."createdAt" < b2."createdAt" OR (b1."createdAt" = b2."createdAt" AND b1.id < b2.id)) AND
         b2.type = 'STATUS')
       LEFT JOIN invoice ON invoice.id = p."invoiceId"
-      WHERE (a2.id is NULL and b2.id is NULL ${filters.invoice} ${filters.product} ${filters.company})
-    `);
+      WHERE (a2.id is NULL and b2.id is NULL ${filters.invoice} ${filters.product} ${filters.company} ${filters.category} ${filters.confirmedDate} ${filters.invoiceDate} ${filters.search})
+    `,
+      filters.parameters,
+    );
     return parseInt(result[0].count, 10);
   };
 
   getContractWithProductsAndTheirStatusesCountProd = async (lp: ListParams): Promise<number> => {
     const filters = this.processFilters(lp);
 
-    const result = await this.postProcessing(`
+    const result = await this.postProcessing(
+      `
       SELECT COUNT(DISTINCT p.id) as count
       FROM product_instance p
       JOIN product_instance_activity a1 ON (p.id = a1."productInstanceId" AND a1.type = 'STATUS' ${filters.status})
@@ -325,15 +382,18 @@ export default class RawQueries {
         (b1."createdAt" < b2."createdAt" OR (b1."createdAt" = b2."createdAt" AND b1.id < b2.id)) AND
         b2.type = 'STATUS')
       LEFT JOIN invoice ON invoice.id = p."invoiceId"
-      WHERE (a2.id is NULL AND b2.id is NULL ${filters.invoice} ${filters.product} ${filters.company})
-    `);
+      WHERE (a2.id is NULL AND b2.id is NULL ${filters.invoice} ${filters.product} ${filters.company} ${filters.category} ${filters.confirmedDate} ${filters.invoiceDate} ${filters.search})
+    `,
+      filters.parameters,
+    );
     return parseInt(result[0].count, 10);
   };
 
   getContractWithProductsAndTheirStatusesSumProducts = async (lp: ListParams): Promise<number> => {
     const filters = this.processFilters(lp);
 
-    const result = await this.postProcessing(`
+    const result = await this.postProcessing(
+      `
       SELECT SUM(p."basePrice" - p."discount") as sum
       FROM product_instance p
       JOIN product_instance_activity a1 ON (p.id = a1."productInstanceId" AND a1.type = 'STATUS' ${filters.status})
@@ -346,8 +406,10 @@ export default class RawQueries {
         (b1."createdAt" < b2."createdAt" OR (b1."createdAt" = b2."createdAt" AND b1.id < b2.id)) AND
         b2.type = 'STATUS')
       LEFT JOIN invoice ON invoice.id = p."invoiceId"
-      WHERE (a2.id is NULL AND b2.id is NULL ${filters.invoice} ${filters.product} ${filters.company})
-    `);
+      WHERE (a2.id is NULL AND b2.id is NULL ${filters.invoice} ${filters.product} ${filters.company} ${filters.category} ${filters.confirmedDate} ${filters.invoiceDate} ${filters.search})
+    `,
+      filters.parameters,
+    );
     return parseInt(result[0].sum, 10);
   };
 
@@ -361,7 +423,7 @@ export default class RawQueries {
 
     const sorting =
       lp.sorting !== undefined && lp.sorting.column === 'companyName'
-        ? `company.name ${lp.sorting.direction}`
+        ? `company.name ${lp.sorting.direction}, company.id`
         : 'company.id';
 
     query += `
@@ -380,10 +442,10 @@ export default class RawQueries {
           b2.type = 'STATUS')
         LEFT JOIN company ON company.id = contract."companyId"
         LEFT JOIN invoice ON invoice.id = p."invoiceId"
-        WHERE (a2.id is NULL AND b2.id is NULL ${filters.company} ${filters.invoice} ${filters.product} AND company.id IN (
+        WHERE (a2.id is NULL AND b2.id is NULL ${filters.company} ${filters.invoice} ${filters.product} ${filters.category} ${filters.confirmedDate} ${filters.invoiceDate} ${filters.search} AND company.id IN (
           SELECT id
           FROM (
-            SELECT ROW_NUMBER() OVER (ORDER BY company.id) as rownr, company.id as id
+            SELECT ROW_NUMBER() OVER (ORDER BY ${sorting}) as rownr, company.id as id
             FROM product_instance p
             JOIN product_instance_activity a1 ON (p.id = a1."productInstanceId" AND a1.type = 'STATUS' ${filters.status})
             LEFT OUTER JOIN product_instance_activity a2 ON (p.id = a2."productInstanceId" AND
@@ -396,11 +458,10 @@ export default class RawQueries {
               b2.type = 'STATUS')
             LEFT JOIN company ON company.id = contract."companyId"
             LEFT JOIN invoice ON invoice.id = p."invoiceId"
-            WHERE (a2.id is NULL ${filters.company} ${filters.invoice} ${filters.product})
-            GROUP BY company.id
-            ORDER BY company.id
+            WHERE (a2.id is NULL AND b2.id is NULL ${filters.company} ${filters.invoice} ${filters.product} ${filters.category} ${filters.confirmedDate} ${filters.invoiceDate} ${filters.search})
+            GROUP BY company.id, company.name
           ) as x
-          ${lp.take ? `WHERE (rownr > ${lp.skip || 0} AND rownr < ${(lp.skip || 0) + lp.take}` : ''})
+          ${lp.take ? `WHERE rownr > ${lp.skip || 0} AND rownr <= ${(lp.skip || 0) + lp.take}` : ''}
         ))
         ORDER BY ${sorting}, contract.id, p.id
       `;
@@ -409,7 +470,7 @@ export default class RawQueries {
     // Therefore, the query above returns all product instances with their contract
     // and company information. This is a lot of duplicate information, so we need
     // to parse all these rows to a list of objects without duplicate information.
-    const data: any[] = await this.postProcessing(query);
+    const data: any[] = await this.postProcessing(query, filters.parameters);
     const r: ETCompany[] = [];
     let companyId = -1;
     let contractId = -1;
