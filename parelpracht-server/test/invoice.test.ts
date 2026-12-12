@@ -50,6 +50,24 @@ describe('Invoice API', () => {
       expect(res.body.list).toHaveLength(1);
       expect(res.body.list[0].title).toBe('Findme Unique Title');
     });
+
+    it('filters by current status', async () => {
+      const { invoice: sent } = await createInvoice();
+      await createInvoice();
+
+      const { agent } = await loginAs();
+      await agent
+        .post(`/api/invoice/${sent.id}/status`)
+        .send({ subType: InvoiceStatus.SENT, description: '' })
+        .expect(200);
+      const res = await agent
+        .post('/api/invoice/table')
+        .send({ filters: [{ column: 'activities.subType', values: [InvoiceStatus.SENT] }] })
+        .expect(200);
+
+      expect(res.body.count).toBe(1);
+      expect(res.body.list.map((i: { id: number }) => i.id)).toEqual([sent.id]);
+    });
   });
 
   describe('GET /api/invoice/{id}', () => {
