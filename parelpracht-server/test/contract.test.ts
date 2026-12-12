@@ -452,6 +452,36 @@ describe('Contract: PDF file generation (POST /contract/{id}/file/generate)', ()
       expect(decodeURIComponent(encodedName)).toBe(`C${contract.id}-Foo "Bar" B.V. - ${title}.tex`);
     }
   });
+
+  it('uses the contract number in the generated quote instead of the recipient id', async () => {
+    const company = await createCompany();
+    const { contract, contact } = await createContract({ company });
+    const recipient = contact.id === contract.id ? await createContact({ companyId: company.id }) : contact;
+    expect(recipient.id).not.toBe(contract.id);
+    const { agent } = await loginAs([Roles.GENERAL]);
+
+    const generated = await agent
+      .post(`/api/contract/${contract.id}/file/generate`)
+      .send({
+        language: Language.ENGLISH,
+        contentType: ContractType.PROPOSAL,
+        fileType: ReturnFileType.TEX,
+        showDiscountPercentages: true,
+        saveToDisk: true,
+        signee1Id: 0,
+        signee2Id: 0,
+        recipientId: recipient.id,
+      })
+      .expect(200);
+
+    const { body } = await agent.get(`/api/contract/${contract.id}`).expect(200);
+    const [file] = body.files;
+    const tex = fs.readFileSync(file.location, 'utf8');
+    fs.rmSync(file.location, { force: true });
+
+    expect(generated.status).toBe(200);
+    expect(tex).toContain(`\\setDebtorNumber{C${contract.id}}`);
+  });
 });
 
 describe('Contract: file upload (POST /contract/{id}/file/upload)', () => {

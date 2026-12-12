@@ -1,12 +1,17 @@
+import fs from 'fs';
 import { describe, it, expect } from 'vitest';
 import { loginAs, anonAgent } from './agent';
 import { getDataSource } from './db';
 import { createCompany } from './factories/company';
+import { createContact } from './factories/contact';
+import { createContract, addProductInstance } from './factories/contract';
 import { createUser } from './factories/user';
 import { createInvoice, createProductInstance, createProduct } from './factories/invoice';
 import { Roles } from '../src/entity/enums/Roles';
 import { VAT } from '../src/entity/enums/ValueAddedTax';
 import { InvoiceStatus } from '../src/entity/enums/InvoiceStatus';
+import { Language } from '../src/entity/enums/Language';
+import { ReturnFileType } from '../src/pdfgenerator/GenSettings';
 
 describe('Invoice API', () => {
   describe('POST /api/invoice/table (list)', () => {
@@ -316,6 +321,91 @@ describe('Invoice API', () => {
       const { agent } = await loginAs([Roles.AUDIT]);
       const res = await agent.post('/api/invoice/table').send({ skip: 0, take: 25 }).expect(200);
       expect(res.body.count).toBe(1);
+    });
+  });
+
+  describe('POST /api/invoice/{id}/file/generate', () => {
+    it('uses the deduplicated contract number instead of the recipient id', async () => {
+      const company = await createCompany();
+      const { contract, contact } = await createContract({ company });
+      const recipient = contact.id === contract.id ? await createContact({ companyId: company.id }) : contact;
+      expect(recipient.id).not.toBe(contract.id);
+      const { invoice } = await createInvoice({ company });
+      await addProductInstance(contract.id, { invoiceId: invoice.id });
+      await addProductInstance(contract.id, { invoiceId: invoice.id });
+
+      const { agent } = await loginAs([Roles.GENERAL]);
+      await agent
+        .post(`/api/invoice/${invoice.id}/file/generate`)
+        .send({
+          language: Language.ENGLISH,
+          fileType: ReturnFileType.TEX,
+          showDiscountPercentages: true,
+          saveToDisk: true,
+          recipientId: recipient.id,
+        })
+        .expect(200);
+
+      const { body } = await agent.get(`/api/invoice/${invoice.id}`).expect(200);
+      const [file] = body.files;
+      const tex = fs.readFileSync(file.location, 'utf8');
+      fs.rmSync(file.location, { force: true });
+
+      expect(tex).toContain(`\\setDebtorNumber{C${contract.id}}`);
+    });
+
+    it('lists multiple unique contract numbers sorted ascending', async () => {
+      const company = await createCompany();
+      const recipient = await createContact({ companyId: company.id });
+      const { contract: first } = await createContract({ company, contact: recipient });
+      const { contract: second } = await createContract({ company, contact: recipient });
+      const { invoice } = await createInvoice({ company });
+      await addProductInstance(second.id, { invoiceId: invoice.id });
+      await addProductInstance(first.id, { invoiceId: invoice.id });
+
+      const { agent } = await loginAs([Roles.GENERAL]);
+      await agent
+        .post(`/api/invoice/${invoice.id}/file/generate`)
+        .send({
+          language: Language.DUTCH,
+          fileType: ReturnFileType.TEX,
+          showDiscountPercentages: true,
+          saveToDisk: true,
+          recipientId: recipient.id,
+        })
+        .expect(200);
+
+      const { body } = await agent.get(`/api/invoice/${invoice.id}`).expect(200);
+      const [file] = body.files;
+      const tex = fs.readFileSync(file.location, 'utf8');
+      fs.rmSync(file.location, { force: true });
+
+      expect(tex).toContain(`\\setDebtorNumber{C${first.id}, C${second.id}}`);
+    });
+
+    it('falls back to "-" when the invoice has no products', async () => {
+      const company = await createCompany();
+      const recipient = await createContact({ companyId: company.id });
+      const { invoice } = await createInvoice({ company });
+
+      const { agent } = await loginAs([Roles.GENERAL]);
+      await agent
+        .post(`/api/invoice/${invoice.id}/file/generate`)
+        .send({
+          language: Language.ENGLISH,
+          fileType: ReturnFileType.TEX,
+          showDiscountPercentages: true,
+          saveToDisk: true,
+          recipientId: recipient.id,
+        })
+        .expect(200);
+
+      const { body } = await agent.get(`/api/invoice/${invoice.id}`).expect(200);
+      const [file] = body.files;
+      const tex = fs.readFileSync(file.location, 'utf8');
+      fs.rmSync(file.location, { force: true });
+
+      expect(tex).toContain('\\setDebtorNumber{-}');
     });
   });
 });

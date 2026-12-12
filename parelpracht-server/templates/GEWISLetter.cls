@@ -64,7 +64,7 @@
 \iftoggle{quote}{\renewcommand\@languageMyReference{Quote number}}\relax
 \newcommand\@languageDate{Date}
 \newcommand\@languageDueDate{Due date}
-\newcommand\@languageCustomerNumber{Customer number}
+\newcommand\@languageCustomerNumber{Contract number}
 \newcommand\@languageSubject{Subject}
 \newcommand\@languageNetherlands{The Netherlands}
 \newcommand\@languageVAT{VAT}
@@ -82,7 +82,7 @@
 	\iftoggle{quote}{\renewcommand\@languageMyReference{Offertenummer}}\relax
 	\renewcommand\@languageDate{Datum}
 	\renewcommand\@languageDueDate{Vervaldatum}
-	\renewcommand\@languageCustomerNumber{Debiteurnummer}
+	\renewcommand\@languageCustomerNumber{Overeenkomstnummer}
 	\renewcommand\@languageSubject{Onderwerp}
 	\renewcommand\@languageNetherlands{Nederland}
 	\renewcommand\@languageVAT{BTW}
