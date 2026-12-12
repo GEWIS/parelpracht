@@ -21,6 +21,7 @@ import {
 } from '../../clients/server.generated';
 import UserAvatar from '../entities/user/UserAvatar';
 import AuthorizationComponent from '../AuthorizationComponent';
+import LinkifiedText from '../LinkifiedText';
 import { getLanguage } from '../../localization';
 import { WithRouter, withRouter } from '../../WithRouter';
 import { GeneralActivity } from './GeneralActivity';
@@ -99,7 +100,9 @@ class ActivityComponent extends Component<Props> {
     } else if (activity.type === ActivityType.COMMENT || activity.type === ActivityType.STATUS) {
       feedDescription = (
         <Feed.Extra>
-          <Segment raised>{description}</Segment>
+          <Segment raised>
+            <LinkifiedText text={description} />
+          </Segment>
         </Feed.Extra>
       );
     } else {
