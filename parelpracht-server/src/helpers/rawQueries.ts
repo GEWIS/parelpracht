@@ -622,6 +622,9 @@ export default class RawQueries {
    *   Statistical queries
    *
    ************************ */
+  /**
+   * Counts confirmed and finished contracts, both in the period in which they were confirmed
+   */
   getProductsContractedPerMonthByFinancialYear = (year: number): Promise<ProductsPerCategoryPerPeriod[]> => {
     return this.postProcessing(`
       SELECT p."categoryId", ${this.extractMonth('a1."createdAt"')} as period, sum(pi."basePrice" - pi.discount) as amount, COUNT(pi.id) as "nrOfProducts"
@@ -629,7 +632,7 @@ export default class RawQueries {
       JOIN product p ON (p.id = pi."productId")
       JOIN contract c ON (c.id = pi."contractId")
       JOIN contract_activity a1 ON (c.id = a1."contractId" AND a1.type = 'STATUS')
-      LEFT OUTER JOIN contract_activity a2 ON (c.id = a2."contractId" AND a2.type = 'STATUS' AND
+      LEFT OUTER JOIN contract_activity a2 ON (c.id = a2."contractId" AND a2.type = 'STATUS' AND a2."subType" <> 'FINISHED' AND
           (a1."createdAt" < a2."createdAt" OR (a1."createdAt" = a2."createdAt" AND a1.id < a2.id)))
       WHERE (a2.id IS NULL AND a1."subType" = 'CONFIRMED' AND ${this.inYearFilter('a1."createdAt"', year)})
       GROUP BY p."categoryId", period
@@ -769,21 +772,28 @@ export default class RawQueries {
     `);
   };
 
-  getProductsContractedPerFinancialYearByCompany = (id: number): Promise<ProductsPerCategoryPerPeriod[]> => {
+  /**
+   * Counts confirmed and finished contracts, both in the period in which they were confirmed
+   */
+  getProductsContractedPerFinancialYearByCompany = (
+    id: number,
+    firstYear: number,
+  ): Promise<ProductsPerCategoryPerPeriod[]> => {
     numberError(id, 'ID is not a number');
+    numberError(firstYear, 'Year is not a number');
 
     return this.postProcessing(`
-      SELECT p."categoryId", ${this.extractMonth('a1."createdAt"')} as period, sum(pi."basePrice" - pi.discount) as amount, COUNT(pi.id) as "nrOfProducts"
+      SELECT p."categoryId", ${this.extractYear('a1."createdAt"')} as period, sum(pi."basePrice" - pi.discount) as amount, COUNT(pi.id) as "nrOfProducts"
       FROM product_instance pi
       JOIN product p ON (p.id = pi."productId")
       JOIN contract c ON (c.id = pi."contractId")
       JOIN contract_activity a1 ON (c.id = a1."contractId" AND a1.type = 'STATUS')
-      LEFT OUTER JOIN contract_activity a2 ON (c.id = a2."contractId" AND a2.type = 'STATUS' AND
+      LEFT OUTER JOIN contract_activity a2 ON (c.id = a2."contractId" AND a2.type = 'STATUS' AND a2."subType" <> 'FINISHED' AND
           (a1."createdAt" < a2."createdAt" OR (a1."createdAt" = a2."createdAt" AND a1.id < a2.id)))
       WHERE (a2.id IS NULL AND a1."subType" = 'CONFIRMED' AND c."companyId" = ${id} AND
-          ${this.extractYear('a1."createdAt"')} > ${this.formatDateParameter(currentFinancialYear() - 10)})
+          ${this.extractYear('a1."createdAt"')} >= ${this.formatDateParameter(firstYear)})
       GROUP BY p."categoryId", period
-      ORDER BY period, p."categoryId";
+      ORDER BY p."categoryId", period;
     `);
   };
 }

@@ -152,7 +152,9 @@ export default class StatisticsService {
       tempRes.amount.push(parseInt(p.amount.toString(), 10));
       tempRes.nrOfProducts.push(parseInt(p.nrOfProducts.toString(), 10));
     });
-    finishProductCategoryParsing();
+    if (tempRes.categoryId >= 0) {
+      finishProductCategoryParsing();
+    }
 
     return result;
   }
@@ -167,12 +169,12 @@ export default class StatisticsService {
   }
 
   async getCompanyStatistics(id: number): Promise<ContractedProductsAnalysis> {
-    const q = await new RawQueries().getProductsContractedPerFinancialYearByCompany(id);
-    const parsedQ = this.parseContractedProductsPerPeriod(q, false, 10, dateToFinancialYear(new Date()) - 10);
+    const firstYear = dateToFinancialYear(new Date()) - 10;
+    const q = await new RawQueries().getProductsContractedPerFinancialYearByCompany(id, firstYear);
 
     return {
-      categories: parsedQ,
-      labels: (await this.getFinancialYears(dateToFinancialYear(new Date()) - 10)).map((i) => i.toString()),
+      categories: this.parseContractedProductsPerPeriod(q, false, 10, firstYear),
+      labels: (await this.getFinancialYears(firstYear)).map((i) => i.toString()),
     };
   }
 

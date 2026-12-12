@@ -57,6 +57,17 @@ class DashboardContractedCategoryGraph extends Component<Props, State> {
     return result;
   }
 
+  /**
+   * Number of points to show, so that the current financial year ends at the current month.
+   * The first point is the June before the financial year, the second one is July.
+   */
+  getNrOfPoints(total: number): number {
+    const { financialYear } = this.state;
+    const today = new Date();
+    if (financialYear !== dateToFinancialYear(today)) return total;
+    return ((today.getMonth() + 6) % 12) + 2;
+  }
+
   render() {
     const { t } = this.props;
     const { data, loading, financialYear } = this.state;
@@ -65,29 +76,27 @@ class DashboardContractedCategoryGraph extends Component<Props, State> {
       return <Segment loading={loading} />;
     }
 
+    const labels = data.labels ?? [
+      t('entities.graph.month.jun'),
+      t('entities.graph.month.jul'),
+      t('entities.graph.month.aug'),
+      t('entities.graph.month.sep'),
+      t('entities.graph.month.okt'),
+      t('entities.graph.month.nov'),
+      t('entities.graph.month.dec'),
+      t('entities.graph.month.jan'),
+      t('entities.graph.month.feb'),
+      t('entities.graph.month.maa'),
+      t('entities.graph.month.apr'),
+      t('entities.graph.month.mei'),
+      t('entities.graph.month.jun'),
+    ];
+
     return (
       <Segment loading={loading}>
         <CategoryLineChart
           data={data.categories}
-          labels={
-            data.labels === undefined
-              ? [
-                  t('entities.graph.month.jun'),
-                  t('entities.graph.month.jul'),
-                  t('entities.graph.month.aug'),
-                  t('entities.graph.month.sep'),
-                  t('entities.graph.month.okt'),
-                  t('entities.graph.month.nov'),
-                  t('entities.graph.month.dec'),
-                  t('entities.graph.month.jan'),
-                  t('entities.graph.month.feb'),
-                  t('entities.graph.month.maa'),
-                  t('entities.graph.month.apr'),
-                  t('entities.graph.month.mei'),
-                  t('entities.graph.month.jun'),
-                ]
-              : data.labels
-          }
+          labels={labels.slice(0, this.getNrOfPoints(labels.length))}
           extraDropdown={
             <Dropdown
               options={this.createDropdownOptions()}
