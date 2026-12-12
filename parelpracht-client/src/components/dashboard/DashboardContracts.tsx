@@ -1,55 +1,45 @@
-import { Component } from 'react';
+import { useEffect, useState } from 'react';
 import { Segment } from 'semantic-ui-react';
-import { WithTranslation, withTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { Client, RecentContract } from '../../clients/server.generated';
 import DashboardContractsRow from './DashboardContractsRow';
 
-type Props = WithTranslation;
+function DashboardContracts() {
+  const { t } = useTranslation();
+  const [contracts, setContracts] = useState<RecentContract[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
 
-interface State {
-  contracts: RecentContract[];
-  loading: boolean;
-}
-
-class DashboardContracts extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      contracts: [],
-      loading: false,
-    };
-  }
-
-  componentDidMount() {
+  useEffect(() => {
+    let cancelled = false;
     const client = new Client();
-    this.setState({ loading: true });
+    setLoading(true);
     client
       .getRecentContracts()
-      .then((contracts) => {
-        this.setState({
-          contracts,
-          loading: false,
-        });
+      .then((result) => {
+        if (!cancelled) {
+          setContracts(result);
+          setLoading(false);
+        }
       })
       .catch(console.error);
-  }
 
-  render() {
-    const { t } = this.props;
-    const { contracts, loading } = this.state;
-    return (
-      <Segment loading={loading}>
-        <h3>{t('dashboard.recentContracts.header')}</h3>
-        {contracts.map((c) => (
-          <DashboardContractsRow contract={c} key={c.id} />
-        ))}
-        <div style={{ marginTop: '1em' }}>
-          <NavLink to="/contract/">{t('dashboard.recentContracts.allContracts')}</NavLink>
-        </div>
-      </Segment>
-    );
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <Segment loading={loading}>
+      <h3>{t('dashboard.recentContracts.header')}</h3>
+      {contracts.map((c) => (
+        <DashboardContractsRow contract={c} key={c.id} />
+      ))}
+      <div style={{ marginTop: '1em' }}>
+        <NavLink to="/contract/">{t('dashboard.recentContracts.allContracts')}</NavLink>
+      </div>
+    </Segment>
+  );
 }
 
-export default withTranslation()(DashboardContracts);
+export default DashboardContracts;

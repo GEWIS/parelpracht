@@ -1,8 +1,8 @@
-import { Component } from 'react';
+import { useState } from 'react';
 import { Button, Icon, Input, Modal } from 'semantic-ui-react';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
-interface Props extends WithTranslation {
+interface Props {
   header: string;
   description: string;
   button: string;
@@ -15,93 +15,79 @@ interface Props extends WithTranslation {
   disabled: boolean;
 }
 
-interface State {
-  open: boolean;
-  loading: boolean;
-  input: string;
-}
+function ConfirmDialogWithParameter({
+  header,
+  description,
+  button,
+  inputField,
+  defaultInput,
+  onApprove,
+  disabled,
+}: Props) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [input, setInput] = useState<string>(defaultInput ?? '');
 
-class ConfirmDialogWithParameter extends Component<Props, State> {
-  static defaultProps = {
-    inputField: undefined,
-    defaultInput: undefined,
+  const onClose = () => {
+    setOpen(false);
   };
 
-  constructor(props: Props) {
-    super(props);
-
-    this.state = {
-      open: false,
-      loading: false,
-      input: props.defaultInput ?? '',
-    };
-  }
-
-  onClose = () => {
-    this.setState({ open: false });
-  };
-
-  onApprove = () => {
-    const { onApprove, inputField } = this.props;
-    const { input } = this.state;
-
-    this.setState({ loading: true });
+  const handleApprove = () => {
+    setLoading(true);
     onApprove(inputField ? input : undefined)
       .then(() => {
-        this.setState({ loading: false, open: false });
+        setLoading(false);
+        setOpen(false);
       })
       .catch((e) => console.error(e));
   };
 
-  render() {
-    const { header, description, button, t, disabled, inputField } = this.props;
-    const { open, loading, input } = this.state;
-    return (
-      <Modal
-        trigger={
-          <Button disabled={disabled} style={{ marginBottom: '0.25rem' }}>
-            {button}
-          </Button>
-        }
-        closeIcon
-        open={open}
-        size="tiny"
-        basic
-        onOpen={() => this.setState({ open: true })}
-        onClose={this.onClose}
-      >
-        <Modal.Header>
-          <p>{header}</p>
-          {inputField ? (
-            <Input
-              error={input === ''}
-              onChange={(event) => this.setState({ input: event.target.value })}
-              fluid
-              placeholder={inputField}
-              value={input}
-              size="mini"
-            />
-          ) : null}
-        </Modal.Header>
-        <Modal.Content>
-          <p>{description}</p>
-        </Modal.Content>
-        <Modal.Actions>
-          <Button color="red" onClick={this.onClose}>
-            <Icon name="remove" /> {t('buttons.cancel')}
-          </Button>
-          <Button
-            color="green"
-            onClick={this.onApprove}
-            loading={loading}
-            disabled={inputField !== undefined && input === ''}
-          >
-            <Icon name="checkmark" /> {t('buttons.ok')}
-          </Button>
-        </Modal.Actions>
-      </Modal>
-    );
-  }
+  return (
+    <Modal
+      trigger={
+        <Button disabled={disabled} style={{ marginBottom: '0.25rem' }}>
+          {button}
+        </Button>
+      }
+      closeIcon
+      open={open}
+      size="tiny"
+      basic
+      onOpen={() => setOpen(true)}
+      onClose={onClose}
+    >
+      <Modal.Header>
+        <p>{header}</p>
+        {inputField ? (
+          <Input
+            error={input === ''}
+            onChange={(event) => setInput(event.target.value)}
+            fluid
+            placeholder={inputField}
+            value={input}
+            size="mini"
+          />
+        ) : null}
+      </Modal.Header>
+      <Modal.Content>
+        <p>{description}</p>
+      </Modal.Content>
+      <Modal.Actions>
+        <Button color="red" onClick={onClose}>
+          <Icon name="remove" /> {t('buttons.cancel')}
+        </Button>
+        <Button
+          color="green"
+          onClick={handleApprove}
+          loading={loading}
+          disabled={inputField !== undefined && input === ''}
+        >
+          <Icon name="checkmark" /> {t('buttons.ok')}
+        </Button>
+      </Modal.Actions>
+    </Modal>
+  );
 }
 
-export default withTranslation()(ConfirmDialogWithParameter);
+export default ConfirmDialogWithParameter;

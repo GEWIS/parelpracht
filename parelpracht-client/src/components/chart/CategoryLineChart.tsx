@@ -1,54 +1,42 @@
-import { createRef, Component, ReactNode, RefObject } from 'react';
+import { ReactNode, useRef, useState } from 'react';
 import { Dropdown, Grid } from 'semantic-ui-react';
-import { withTranslation, WithTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { Chart } from 'react-chartjs-2';
-import { connect } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { Chart as ChartJS, ChartData, ChartOptions } from 'chart.js';
 import { formatPriceFull } from '../../helpers/monetary';
 import { randomColorSet } from '../../helpers/colors';
-import { ProductsPerCategory } from '../../clients/server.generated';
+import { CategorySummary, ProductsPerCategory } from '../../clients/server.generated';
 import { RootState } from '../../stores/store';
-import { getCategoryName } from '../../stores/productcategory/selectors';
+import { getSummaryCollection } from '../../stores/summaries/selectors';
+import { SummaryCollections } from '../../stores/summaries/summaries';
 
 export enum DataSet {
   VALUES,
   AMOUNTS,
 }
 
-interface Props extends WithTranslation {
-  getCatName: (id: number) => string;
+interface Props {
   data: ProductsPerCategory[];
   labels: string[];
   extraDropdown?: ReactNode;
 }
 
-interface State {
-  dataSetSelection: DataSet;
-}
+function CategoryLineChart({ data, labels, extraDropdown }: Props) {
+  const { t } = useTranslation();
+  const [dataSetSelection, setDataSetSelection] = useState<DataSet>(DataSet.VALUES);
+  const chartReference = useRef<ChartJS<'line'> | null>(null);
+  const categoryCollection = useSelector((state: RootState) =>
+    getSummaryCollection<CategorySummary>(state, SummaryCollections.ProductCategories),
+  );
 
-class CategoryLineChart extends Component<Props, State> {
-  static defaultProps = {
-    extraDropdown: undefined,
+  const getCatName = (id: number): string => {
+    const category = categoryCollection.lookup[id];
+    if (category === undefined) return '...';
+    return category.name;
   };
 
-  private chartReference: RefObject<ChartJS<'line'> | null>;
-
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      dataSetSelection: DataSet.VALUES,
-    };
-    this.chartReference = createRef();
-  }
-
-  changeDataset = (newDataset: DataSet) => {
-    this.setState({ dataSetSelection: newDataset });
-  };
-
-  createLineChartDataObject(): ChartData<'line'> {
-    const { data, labels, getCatName } = this.props;
-    const { dataSetSelection } = this.state;
-
+  const createLineChartDataObject = (): ChartData<'line'> => {
     let valueArray: 'amount' | 'nrOfProducts';
     switch (dataSetSelection) {
       case DataSet.VALUES:
@@ -78,111 +66,102 @@ class CategoryLineChart extends Component<Props, State> {
     });
 
     return result;
+  };
+
+  const chartData = createLineChartDataObject();
+
+  let options: ChartOptions<'line'> = {};
+  switch (dataSetSelection) {
+    case DataSet.VALUES:
+      options = {
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              callback(value: number | string) {
+                // First case should never apply
+                if (typeof value === 'string') return formatPriceFull(parseInt(value));
+                return formatPriceFull(value);
+              },
+            },
+          },
+        },
+        plugins: {
+          legend: {
+            display: false,
+          },
+          tooltip: {
+            callbacks: {
+              label(tooltipItem) {
+                const value = formatPriceFull(tooltipItem.raw as number);
+                const { label } = tooltipItem.dataset;
+                return ` ${label}: ${value}`;
+              },
+            },
+          },
+        },
+      };
+      break;
+    case DataSet.AMOUNTS:
+      options = {
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              callback(value: number | string) {
+                return value;
+              },
+              precision: 0,
+            },
+          },
+        },
+        plugins: {
+          legend: {
+            display: false,
+          },
+          tooltip: {
+            callbacks: {
+              label(tooltipItem) {
+                const value = tooltipItem.raw as number;
+                const { label } = tooltipItem.dataset;
+                return ` ${label}: ${value}`;
+              },
+            },
+          },
+        },
+      };
+      break;
+    default:
   }
 
-  render() {
-    const { t } = this.props;
-    const { extraDropdown } = this.props;
-    const { dataSetSelection } = this.state;
-    const chartData = this.createLineChartDataObject();
-
-    let options: ChartOptions<'line'> = {};
-    switch (dataSetSelection) {
-      case DataSet.VALUES:
-        options = {
-          scales: {
-            y: {
-              beginAtZero: true,
-              ticks: {
-                callback(value: number | string) {
-                  // First case should never apply
-                  if (typeof value === 'string') return formatPriceFull(parseInt(value));
-                  return formatPriceFull(value);
-                },
-              },
-            },
-          },
-          plugins: {
-            legend: {
-              display: false,
-            },
-            tooltip: {
-              callbacks: {
-                label(tooltipItem) {
-                  const value = formatPriceFull(tooltipItem.raw as number);
-                  const { label } = tooltipItem.dataset;
-                  return ` ${label}: ${value}`;
-                },
-              },
-            },
-          },
-        };
-        break;
-      case DataSet.AMOUNTS:
-        options = {
-          scales: {
-            y: {
-              beginAtZero: true,
-              ticks: {
-                callback(value: number | string) {
-                  return value;
-                },
-                precision: 0,
-              },
-            },
-          },
-          plugins: {
-            legend: {
-              display: false,
-            },
-            tooltip: {
-              callbacks: {
-                label(tooltipItem) {
-                  const value = tooltipItem.raw as number;
-                  const { label } = tooltipItem.dataset;
-                  return ` ${label}: ${value}`;
-                },
-              },
-            },
-          },
-        };
-        break;
-      default:
-    }
-
-    return (
-      <>
-        <Grid style={{ marginBottom: '1em' }}>
-          <Grid.Row columns={2}>
-            <Grid.Column textAlign="left">
-              <h3>{t('dashboard.categoryLinechart.header')}</h3>
-            </Grid.Column>
-            <Grid.Column textAlign="right" verticalAlign="bottom" style={{ fontSize: '1.2em' }}>
-              {extraDropdown}
-              <Dropdown
-                options={[
-                  { key: 1, value: DataSet.VALUES, text: t('entities.graph.label.value') },
-                  { key: 2, value: DataSet.AMOUNTS, text: t('entities.graph.label.amount') },
-                ]}
-                basic
-                value={dataSetSelection}
-                float="right"
-                style={{ marginLeft: '1em' }}
-                onChange={(_, d) => this.changeDataset(d.value as DataSet)}
-              />
-            </Grid.Column>
-          </Grid.Row>
-        </Grid>
-        <div>
-          <Chart type="line" ref={this.chartReference} data={chartData} options={options} redraw />
-        </div>
-      </>
-    );
-  }
+  return (
+    <>
+      <Grid style={{ marginBottom: '1em' }}>
+        <Grid.Row columns={2}>
+          <Grid.Column textAlign="left">
+            <h3>{t('dashboard.categoryLinechart.header')}</h3>
+          </Grid.Column>
+          <Grid.Column textAlign="right" verticalAlign="bottom" style={{ fontSize: '1.2em' }}>
+            {extraDropdown}
+            <Dropdown
+              options={[
+                { key: 1, value: DataSet.VALUES, text: t('entities.graph.label.value') },
+                { key: 2, value: DataSet.AMOUNTS, text: t('entities.graph.label.amount') },
+              ]}
+              basic
+              value={dataSetSelection}
+              float="right"
+              style={{ marginLeft: '1em' }}
+              onChange={(_, d) => setDataSetSelection(d.value as DataSet)}
+            />
+          </Grid.Column>
+        </Grid.Row>
+      </Grid>
+      <div>
+        <Chart type="line" ref={chartReference} data={chartData} options={options} redraw />
+      </div>
+    </>
+  );
 }
 
-const mapStateToProps = (state: RootState) => ({
-  getCatName: (id: number): string => getCategoryName(state, id),
-});
-
-export default withTranslation()(connect(mapStateToProps)(CategoryLineChart));
+export default CategoryLineChart;
