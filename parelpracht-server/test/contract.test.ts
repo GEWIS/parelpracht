@@ -416,6 +416,42 @@ describe('Contract: PDF file generation (POST /contract/{id}/file/generate)', ()
 
     await agent.post(`/api/contract/${contract.id}/file/generate`).send({ language: 'KLINGON' }).expect(400);
   });
+
+  it.each([
+    'symposium2024',
+    'The "Big" symposium',
+    "Company's lunch; day (1) *new*",
+    'Symposium – €500 Łódź',
+    'Lunch/symposium 100%',
+  ])('keeps the full download name for a contract titled %j', async (title) => {
+    const company = await createCompany({ name: 'Foo "Bar" B.V.' });
+    const { contract, contact } = await createContract({ company, overrides: { title } });
+    const { agent } = await loginAs([Roles.GENERAL]);
+
+    const generated = await agent
+      .post(`/api/contract/${contract.id}/file/generate`)
+      .send({
+        language: Language.ENGLISH,
+        contentType: ContractType.PROPOSAL,
+        fileType: ReturnFileType.TEX,
+        showDiscountPercentages: true,
+        saveToDisk: true,
+        signee1Id: 0,
+        signee2Id: 0,
+        recipientId: contact.id,
+      })
+      .expect(200);
+
+    const { body } = await agent.get(`/api/contract/${contract.id}`).expect(200);
+    const [file] = body.files;
+    const downloaded = await agent.get(`/api/contract/${contract.id}/file/${file.id}`).expect(200);
+    fs.rmSync(file.location, { force: true });
+
+    for (const res of [generated, downloaded]) {
+      const encodedName = /filename\*=UTF-8''(\S+)$/.exec(res.headers['content-disposition'])![1];
+      expect(decodeURIComponent(encodedName)).toBe(`C${contract.id}-Foo "Bar" B.V. - ${title}.tex`);
+    }
+  });
 });
 
 describe('Contract: file upload (POST /contract/{id}/file/upload)', () => {
