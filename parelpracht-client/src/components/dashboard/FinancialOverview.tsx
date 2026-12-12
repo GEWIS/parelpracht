@@ -59,8 +59,8 @@ function FinancialOverview() {
             : [],
         },
         {
-          label: t('dashboard.financialOverview.delivered'),
-          backgroundColor: 'rgba(41, 48, 101, 0.8)',
+          label: t('dashboard.financialOverview.notDelivered'),
+          backgroundColor: 'rgba(41, 48, 101, 0.3)',
           borderColor: 'rgba(41, 48, 101, 1)',
           borderWidth: 1,
           hoverBackgroundColor: 'rgba(255, 148, 128, 0.8)',
@@ -134,7 +134,13 @@ function FinancialOverview() {
               tooltip: {
                 callbacks: {
                   label(tooltipItem) {
-                    return formatPriceFull(tooltipItem.raw as number);
+                    const price = formatPriceFull(tooltipItem.raw as number);
+                    if (tooltipItem.label !== t('dashboard.financialOverview.invoiced')) return price;
+                    const status =
+                      tooltipItem.dataset.label === t('dashboard.financialOverview.notDelivered')
+                        ? t('dashboard.financialOverview.notDelivered')
+                        : t('dashboard.financialOverview.delivered');
+                    return `${status}: ${price}`;
                   },
                 },
               },
