@@ -10,9 +10,6 @@ import { formatPriceFull } from '../../helpers/monetary';
 import './FinancialOverview.scss';
 import { FinancialOverviewField } from './FinancialOverviewField';
 
-const INVOICED_BAR_INDEX = 3;
-const NOT_DELIVERED_DATASET_INDEX = 1;
-
 function FinancialOverview() {
   const chart = useRef<ChartJS | null>(null);
   const navigate = useNavigate();
@@ -138,9 +135,9 @@ function FinancialOverview() {
                 callbacks: {
                   label(tooltipItem) {
                     const price = formatPriceFull(tooltipItem.raw as number);
-                    if (tooltipItem.dataIndex !== INVOICED_BAR_INDEX) return price;
+                    if (tooltipItem.label !== t('dashboard.financialOverview.invoiced')) return price;
                     const status =
-                      tooltipItem.datasetIndex === NOT_DELIVERED_DATASET_INDEX
+                      tooltipItem.dataset.label === t('dashboard.financialOverview.notDelivered')
                         ? t('dashboard.financialOverview.notDelivered')
                         : t('dashboard.financialOverview.delivered');
                     return `${status}: ${price}`;
