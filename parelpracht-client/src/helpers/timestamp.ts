@@ -55,6 +55,18 @@ export function formatLastUpdate(date: Date): string {
   })}`;
 }
 
+/**
+ * Format a day without a time (YYYY-MM-DD)
+ */
+export function formatDay(day: string): string {
+  // Without a time, JavaScript reads the date as UTC, which can shift it by a day
+  return new Date(`${day}T00:00`).toLocaleDateString(getLanguage(), {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
 export function formatTimestampToDate(date: Date): string {
   const d = parseDateToSplitDateObj(date);
   return `${d.month} ${d.day}, ${d.year}`;

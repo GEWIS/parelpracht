@@ -8,6 +8,18 @@ function errorToString(err?: ApiError) {
   return undefined;
 }
 
+export function getErrorMessage(err: any): string {
+  let apiError: ApiError | undefined;
+
+  try {
+    apiError = JSON.parse(err.response).error;
+  } catch (e) {
+    apiError = undefined;
+  }
+
+  return errorToString(apiError) || err.error?.message || err.message;
+}
+
 export function takeEveryWithErrorHandling<A extends Action>(
   pattern: ActionPattern<A>,
   saga: (action: A) => any,
@@ -20,19 +32,10 @@ export function takeEveryWithErrorHandling<A extends Action>(
     try {
       yield* saga(action);
     } catch (err: any) {
-      let apiError: ApiError | undefined;
-
-      try {
-        apiError = JSON.parse(err.response).error;
-      } catch (e) {
-        apiError = undefined;
-      }
-
       if (!options?.silent) {
-        const message = errorToString(apiError) || err.error?.message || err.message;
         yield put(
           showTransientAlert({
-            message,
+            message: getErrorMessage(err),
             title: 'Error',
             type: 'error',
           }),

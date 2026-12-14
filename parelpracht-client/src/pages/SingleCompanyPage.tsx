@@ -19,6 +19,7 @@ import { GeneralActivity } from '../components/activities/GeneralActivity';
 import { TransientAlert } from '../stores/alerts/actions';
 import { showTransientAlert } from '../stores/alerts/actionCreators';
 import InvoiceList from '../components/entities/invoice/InvoiceList';
+import CompanyContactLog from '../components/entities/company/CompanyContactLog';
 import CompanyContractedProductsChart from '../components/entities/company/CompanyContractedProductsChart';
 import FilesList from '../components/files/FilesList';
 import { authedUserHasRole } from '../stores/auth/selectors';
@@ -161,6 +162,17 @@ class SingleCompanyPage extends Component<Props, State> {
                   componentType={SingleEntities.Company}
                   resourceStatus={status}
                 />
+              </TabPane>
+            )
+          : () => <TabPane />,
+      });
+
+      panes.push({
+        menuItem: t('entity.contactLog'),
+        render: company
+          ? () => (
+              <TabPane>
+                <CompanyContactLog company={company} />
               </TabPane>
             )
           : () => <TabPane />,
