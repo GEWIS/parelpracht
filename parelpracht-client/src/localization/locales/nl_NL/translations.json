@@ -157,6 +157,33 @@
         "number": "Telefoonnummer"
       }
     },
+    "contactLog": {
+      "add": "Item toevoegen",
+      "alerts": {
+        "added": "Item toegevoegd aan het contactlogboek.",
+        "deleted": "Item verwijderd uit het contactlogboek.",
+        "error": "Fout",
+        "success": "Gelukt",
+        "updated": "Item bijgewerkt."
+      },
+      "header": "Contactlogboek",
+      "loadError": "Het contactlogboek kon niet worden geladen.",
+      "noEntries": "Er is nog geen contact met dit bedrijf vastgelegd.",
+      "props": {
+        "date": "Datum",
+        "futureDate": "De datum mag niet in de toekomst liggen",
+        "notes": "Notities",
+        "type": "Type"
+      },
+      "types": {
+        "email": "E-mail",
+        "event": "Evenement",
+        "meeting": "Afspraak",
+        "other": "Overig",
+        "phone": "Telefoongesprek"
+      },
+      "writtenBy": "Geschreven door {{name}}"
+    },
     "contract": {
       "props": {
         "title": "Titel",
@@ -356,6 +383,7 @@
     "company": "Bedrijf",
     "contact": "Contactpersoon",
     "contactShort": "Contactp.",
+    "contactLog": "Log",
     "contacts": "Contactpersonen",
     "contract": "Contract",
     "contracts": "Contracten",

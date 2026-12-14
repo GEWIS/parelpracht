@@ -1,4 +1,4 @@
-import { Contact, ContactFunction, ContactSummary, Gender } from '../clients/server.generated';
+import { Contact, ContactFunction, ContactLogType, ContactSummary, Gender } from '../clients/server.generated';
 import i18n from '../localization';
 
 export function formatContactName(
@@ -36,6 +36,10 @@ export function formatFunctionShort(func: ContactFunction) {
 
 export function formatFunction(func: ContactFunction) {
   return i18n.t('entities.contact.props.function.extensive', { function: formatFunctionShort(func) });
+}
+
+export function formatContactLogType(type: ContactLogType) {
+  return i18n.t(`entities.contactLog.types.${type.toLowerCase()}`);
 }
 
 export function formatGender(gender: Gender) {

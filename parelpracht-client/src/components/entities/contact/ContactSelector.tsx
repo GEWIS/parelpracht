@@ -8,6 +8,8 @@ import { SummariesState } from '../../../stores/summaries/reducer';
 
 interface Props {
   disabled?: boolean;
+  /** Allow leaving the contact empty. Clearing it calls onChange with -1 */
+  optional?: boolean;
   companyId: number;
   value: number;
   placeholder: string;
@@ -18,10 +20,10 @@ interface Props {
 function ContactSelector(props: Props & DropdownProps) {
   const [open, changeOpen] = useState(false);
 
-  const { value, onChange, options, disabled = false, companyId, placeholder } = props;
+  const { value, onChange, options, disabled = false, optional = false, companyId, placeholder } = props;
 
   const dropdownOptions = sortContactsByFunction([...options], true)
-    .filter((c) => c.companyId === companyId && c.function !== ContactFunction.OLD)
+    .filter((c) => c.companyId === companyId && (c.function !== ContactFunction.OLD || c.id === value))
     .map((x) => ({
       key: x.id,
       text: formatContactName(x.firstName, x.lastNamePreposition, x.lastName),
@@ -35,10 +37,11 @@ function ContactSelector(props: Props & DropdownProps) {
       disabled={disabled}
       search
       selection
-      error={value <= 0 && !open}
+      clearable={optional}
+      error={!optional && value <= 0 && !open}
       options={dropdownOptions}
       value={value < 0 ? '' : value}
-      onChange={(_, data) => onChange(data.value as number | number[])}
+      onChange={(_, data) => onChange(data.value === '' ? -1 : (data.value as number | number[]))}
       // Because the text is also red when error=true, we need to
       // keep a state whether the dropdown is open
       onOpen={() => changeOpen(true)}

@@ -11,7 +11,7 @@
     "test": "yarn tsoa && vitest run",
     "test:watch": "vitest",
     "test:coverage": "yarn tsoa && vitest run --coverage",
-    "gen-client": "nswag openapi2tsclient /input:src/public/swagger.json /output:../parelpracht-client/src/clients/server.generated.ts /ServiceHost:.",
+    "gen-client": "nswag openapi2tsclient /input:build/swagger.json /output:../parelpracht-client/src/clients/server.generated.ts /ServiceHost:.",
     "db:diagram": "typeorm-uml ormconfig.json",
     "db:validate": "ts-node src/dbvalidator/validate.ts",
     "lint": "yarn tsoa && eslint src",

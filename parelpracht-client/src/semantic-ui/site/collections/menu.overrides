@@ -17,3 +17,7 @@
 .ui.inverted.segment.footer {
   background-color: @secondaryColor;
 }
+
+.ui.inverted.pointing.menu {
+  flex-wrap: wrap;
+}

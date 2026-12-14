@@ -157,6 +157,33 @@
         "number": "Telephone number"
       }
     },
+    "contactLog": {
+      "add": "Add entry",
+      "alerts": {
+        "added": "Entry added to the contact log.",
+        "deleted": "Entry deleted from the contact log.",
+        "error": "Error",
+        "success": "Success",
+        "updated": "Entry updated."
+      },
+      "header": "Contact log",
+      "loadError": "The contact log could not be loaded.",
+      "noEntries": "No contact with this company has been logged yet.",
+      "props": {
+        "date": "Date",
+        "futureDate": "The date cannot be in the future",
+        "notes": "Notes",
+        "type": "Type"
+      },
+      "types": {
+        "email": "Email",
+        "event": "Event",
+        "meeting": "Meeting",
+        "other": "Other",
+        "phone": "Phone call"
+      },
+      "writtenBy": "Written by {{name}}"
+    },
     "contract": {
       "props": {
         "title": "Title",
@@ -358,6 +385,7 @@
     "company": "Company",
     "contact": "Contact",
     "contactShort": "Contact",
+    "contactLog": "Log",
     "contacts": "Contacts",
     "contract": "Contract",
     "contracts": "Contracts",
