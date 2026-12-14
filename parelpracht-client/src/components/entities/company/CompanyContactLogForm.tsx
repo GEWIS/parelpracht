@@ -1,10 +1,9 @@
 import { ChangeEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dropdown, Form, Input, Message, Segment } from 'semantic-ui-react';
+import { Button, Dropdown, Form, Input, Segment } from 'semantic-ui-react';
 import { ContactLogEntry, ContactLogParams, ContactLogType } from '../../../clients/server.generated';
 import { formatContactLogType } from '../../../helpers/contact';
 import { formatDateToString } from '../../../helpers/timestamp';
-import { getErrorMessage } from '../../../stores/errorHandling';
 import TextArea from '../../TextArea';
 import ContactSelector from '../contact/ContactSelector';
 
@@ -25,7 +24,6 @@ function CompanyContactLogForm({ companyId, entry, onSave, onCancel }: Props) {
   const [contactId, setContactId] = useState(entry?.contactId);
   const [notes, setNotes] = useState(entry?.notes ?? '');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string>();
 
   const inFuture = contactDate > today;
   const canSave = contactDate !== '' && !inFuture && type !== undefined && notes.trim() !== '';
@@ -33,10 +31,9 @@ function CompanyContactLogForm({ companyId, entry, onSave, onCancel }: Props) {
   const save = () => {
     if (!canSave) return;
     setSaving(true);
-    setError(undefined);
     onSave(new ContactLogParams({ contactDate, type, contactId, notes }))
-      .catch((e) => setError(getErrorMessage(e)))
-      .finally(() => setSaving(false));
+      .finally(() => setSaving(false))
+      .catch(console.error);
   };
 
   return (
@@ -90,7 +87,6 @@ function CompanyContactLogForm({ companyId, entry, onSave, onCancel }: Props) {
           />
         </Form.Field>
       </Form>
-      {error && <Message negative>{error}</Message>}
       <div style={{ marginTop: '1em', textAlign: 'right' }}>
         <Button onClick={onCancel} disabled={saving}>
           {t('buttons.cancel')}

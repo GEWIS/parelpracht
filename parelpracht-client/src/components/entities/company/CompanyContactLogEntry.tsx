@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Feed, Icon, Message, Popup, Segment, SemanticICONS } from 'semantic-ui-react';
+import { Button, Feed, Icon, Popup, Segment, SemanticICONS } from 'semantic-ui-react';
 import { Contact, ContactLogEntry, ContactLogType } from '../../../clients/server.generated';
 import { formatContactLogType, formatContactName } from '../../../helpers/contact';
 import { formatDay } from '../../../helpers/timestamp';
-import { getErrorMessage } from '../../../stores/errorHandling';
 
 const typeIcons: Record<ContactLogType, SemanticICONS> = {
   [ContactLogType.EMAIL]: 'mail',
@@ -26,14 +25,12 @@ interface Props {
 function CompanyContactLogEntry({ entry, contact, canEdit, editDisabled, onEdit, onDelete }: Props) {
   const { t } = useTranslation();
   const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string>();
 
   const remove = () => {
     setDeleting(true);
-    setError(undefined);
     onDelete()
-      .catch((e) => setError(getErrorMessage(e)))
-      .finally(() => setDeleting(false));
+      .finally(() => setDeleting(false))
+      .catch(console.error);
   };
 
   return (
@@ -79,20 +76,16 @@ function CompanyContactLogEntry({ entry, contact, canEdit, editDisabled, onEdit,
                 on="click"
                 hideOnScroll
                 header={t('buttons.delete.confirm')}
-                onClose={() => setError(undefined)}
                 content={
-                  <>
-                    {error && <Message negative>{error}</Message>}
-                    <Button
-                      color="red"
-                      onClick={remove}
-                      loading={deleting}
-                      disabled={deleting}
-                      style={{ marginTop: '0.5em' }}
-                    >
-                      {t('buttons.delete.short')}
-                    </Button>
-                  </>
+                  <Button
+                    color="red"
+                    onClick={remove}
+                    loading={deleting}
+                    disabled={deleting}
+                    style={{ marginTop: '0.5em' }}
+                  >
+                    {t('buttons.delete.short')}
+                  </Button>
                 }
               />
             </>

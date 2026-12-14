@@ -159,6 +159,13 @@
     },
     "contactLog": {
       "add": "Item toevoegen",
+      "alerts": {
+        "added": "Item toegevoegd aan het contactlogboek.",
+        "deleted": "Item verwijderd uit het contactlogboek.",
+        "error": "Fout",
+        "success": "Gelukt",
+        "updated": "Item bijgewerkt."
+      },
       "header": "Contactlogboek",
       "loadError": "Het contactlogboek kon niet worden geladen.",
       "noEntries": "Er is nog geen contact met dit bedrijf vastgelegd.",
