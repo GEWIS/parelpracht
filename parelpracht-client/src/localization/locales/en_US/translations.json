@@ -162,8 +162,6 @@
       "alerts": {
         "added": "Entry added to the contact log.",
         "deleted": "Entry deleted from the contact log.",
-        "error": "Error",
-        "success": "Success",
         "updated": "Entry updated."
       },
       "header": "Contact log",
@@ -192,6 +190,37 @@
       }
     },
     "details": "Details",
+    "followUp": {
+      "add": "Add follow-up",
+      "alerts": {
+        "added": "Follow-up added.",
+        "completed": "Follow-up completed.",
+        "deleted": "Follow-up deleted.",
+        "reopened": "Follow-up reopened.",
+        "updated": "Follow-up updated."
+      },
+      "assignedTo": "Assigned to {{name}}",
+      "complete": "Complete",
+      "completedBy": "Completed by {{name}}",
+      "edit": "Edit follow-up",
+      "fromContactLog": "From the contact log",
+      "overdue": "Overdue",
+      "plannedFor": "Planned for {{date}}",
+      "props": {
+        "assignedTo": "Assigned to",
+        "date": "Date",
+        "description": "Description",
+        "descriptionPlaceholder": "For example: send the career fair brochure",
+        "nobody": "Nobody"
+      },
+      "quickDates": {
+        "oneMonth": "1 month",
+        "oneWeek": "1 week",
+        "twoWeeks": "2 weeks"
+      },
+      "reopen": "Reopen",
+      "writtenBy": "Written by {{name}}"
+    },
     "generalProps": {
       "ID": "ID",
       "amount": "Amount",
@@ -390,6 +419,7 @@
     "contract": "Contract",
     "contracts": "Contracts",
     "files": "Files",
+    "followUp": "Follow-up",
     "insights": "Insights",
     "invoice": "Invoice",
     "invoices": "Invoices",
@@ -399,6 +429,7 @@
     "productinstance": "Product",
     "productinstances": "Products",
     "products": "Products",
+    "timeline": "Timeline",
     "user": "User",
     "users": "Users"
   },
@@ -452,9 +483,14 @@
     "myProfile": "My Profile",
     "products": "Products",
     "settings": "Settings",
+    "timeline": "Timeline",
     "users": "Users"
   },
   "other": {
+    "alerts": {
+      "error": "Error",
+      "success": "Success"
+    },
     "dateTime": {
       "at": "at",
       "by": "by"
@@ -624,6 +660,21 @@
       },
       "total": "Total"
     },
+    "timeline": {
+      "allCompanies": "All companies",
+      "assignedToMe": "Assigned to me",
+      "header": "Timeline",
+      "loadError": "The timeline could not be loaded.",
+      "logContact": {
+        "description": "The follow-up is completed. You can add the contact to the log, or cancel if there is nothing to log.",
+        "header": "Log contact with {{company}}"
+      },
+      "noPast": "Nothing has been logged or completed yet.",
+      "noUpcoming": "There are no open follow-ups.",
+      "past": "History",
+      "subheader": "Contact with companies",
+      "upcoming": "To do"
+    },
     "setup": "Setup",
     "user": {
       "apiKey": {
@@ -653,7 +704,7 @@
       "permissions": "Permissions",
       "responsibilities": {
         "cancel": "Cancel",
-        "description": "You can transfer your responsibilities to another ParelPracht user. By doing this, their name will appear on all your contracts and invoices.",
+        "description": "You can transfer your responsibilities to another ParelPracht user. By doing this, their name will appear on all your contracts, invoices and open follow-ups.",
         "header": "Responsibilities",
         "transfer": "Transfer",
         "transferButton": "Transfer responsibilities"

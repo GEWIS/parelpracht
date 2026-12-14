@@ -11,17 +11,19 @@ interface Props {
   companyId: number;
   /** Entry to edit. Leave out to write a new one */
   entry?: ContactLogEntry;
+  /** Contact person to fill in for a new entry */
+  initialContactId?: number;
   onSave: (params: ContactLogParams) => Promise<void>;
   onCancel: () => void;
 }
 
-function CompanyContactLogForm({ companyId, entry, onSave, onCancel }: Props) {
+function CompanyContactLogForm({ companyId, entry, initialContactId, onSave, onCancel }: Props) {
   const { t } = useTranslation();
   const today = formatDateToString(new Date());
 
   const [contactDate, setContactDate] = useState(entry?.contactDate ?? today);
   const [type, setType] = useState(entry?.type);
-  const [contactId, setContactId] = useState(entry?.contactId);
+  const [contactId, setContactId] = useState(entry ? entry.contactId : initialContactId);
   const [notes, setNotes] = useState(entry?.notes ?? '');
   const [saving, setSaving] = useState(false);
 

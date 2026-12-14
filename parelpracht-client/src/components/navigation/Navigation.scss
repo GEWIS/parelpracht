@@ -4,13 +4,13 @@
     a > span {
       white-space: nowrap;
 
-      @media screen and (max-width: 991px) {
+      @media screen and (max-width: 1199px) {
         display: none;
       }
     }
 
     a > i {
-      @media screen and (max-width: 991px) {
+      @media screen and (max-width: 1199px) {
         margin: 0;
       }
     }

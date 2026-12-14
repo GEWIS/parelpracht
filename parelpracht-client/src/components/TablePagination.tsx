@@ -8,7 +8,8 @@ interface Props {
   skip: number;
   take: number;
 
-  setTake: (take: number) => Promise<void> | void;
+  /** Leave out to hide the choice of page size */
+  setTake?: (take: number) => Promise<void> | void;
   nextPage: () => Promise<void> | void;
   prevPage: () => Promise<void> | void;
 }
@@ -59,29 +60,31 @@ function TablePagination({ countTotal, countFetched, skip, take, setTake, nextPa
               title={t('pages.tables.footer.pagination.next')}
             />
           </Button.Group>
-          <Button.Group floated="right">
-            <Dropdown
-              options={takeOptions}
-              button
-              basic
-              text={
-                selectedAll
-                  ? t('pages.tables.footer.pagination.allItems')
-                  : t('pages.tables.footer.pagination.nrItems', { take })
-              }
-              value={take}
-              onChange={(_, data) => {
-                if (data.value === 'All') {
-                  changeSelectedAll(true);
-                  Promise.resolve(setTake(countTotal)).catch(console.error);
-                } else {
-                  changeSelectedAll(false);
-                  Promise.resolve(setTake(data.value as number)).catch(console.error);
+          {setTake && (
+            <Button.Group floated="right">
+              <Dropdown
+                options={takeOptions}
+                button
+                basic
+                text={
+                  selectedAll
+                    ? t('pages.tables.footer.pagination.allItems')
+                    : t('pages.tables.footer.pagination.nrItems', { take })
                 }
-              }}
-              style={{ marginRight: '1em' }}
-            />
-          </Button.Group>
+                value={take}
+                onChange={(_, data) => {
+                  if (data.value === 'All') {
+                    changeSelectedAll(true);
+                    Promise.resolve(setTake(countTotal)).catch(console.error);
+                  } else {
+                    changeSelectedAll(false);
+                    Promise.resolve(setTake(data.value as number)).catch(console.error);
+                  }
+                }}
+                style={{ marginRight: '1em' }}
+              />
+            </Button.Group>
+          )}
         </Grid.Column>
       </Grid>
     </Segment>

@@ -120,3 +120,24 @@ export function formatDateForDateInput(date: Date, dateValue: string) {
   }
   return formattedDate;
 }
+
+/**
+ * Get the day that is the given number of days after today (YYYY-MM-DD)
+ */
+export function dayInDays(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return formatDateToString(date);
+}
+
+/**
+ * Get the same day in the next month (YYYY-MM-DD), or the last day of that month if it is shorter
+ */
+export function dayInOneMonth(): string {
+  const today = new Date();
+  const date = new Date(today.getFullYear(), today.getMonth() + 1, today.getDate());
+  if (date.getDate() !== today.getDate()) {
+    date.setDate(0);
+  }
+  return formatDateToString(date);
+}

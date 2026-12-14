@@ -10,14 +10,29 @@ interface Props {
   options: CompanySummary[];
   onChange: (value: number | number[]) => void;
   disabled?: boolean;
+  /** Allow leaving the company empty. Clearing it calls onChange with -1 */
+  optional?: boolean;
+  /** Also show companies that are inactive */
+  includeInactive?: boolean;
+  placeholder?: string;
+  fluid?: boolean;
 }
 
 function CompanySelector(props: Props & DropdownProps) {
   const [open, changeOpen] = useState(false);
 
-  const { value, onChange, options, disabled = false } = props;
+  const {
+    value,
+    onChange,
+    options,
+    disabled = false,
+    optional = false,
+    includeInactive = false,
+    placeholder = 'Company',
+    fluid = false,
+  } = props;
   const dropdownOptions = [...options]
-    .filter((c) => c.status !== CompanyStatus.INACTIVE)
+    .filter((c) => includeInactive || c.status !== CompanyStatus.INACTIVE)
     .sort((c1, c2) => {
       const n1 = c1.name.toUpperCase();
       const n2 = c2.name.toUpperCase();
@@ -33,14 +48,16 @@ function CompanySelector(props: Props & DropdownProps) {
 
   return (
     <Dropdown
-      placeholder="Company"
+      placeholder={placeholder}
       disabled={disabled}
       search
       selection
-      error={!(value > -1) && !open}
+      fluid={fluid}
+      clearable={optional}
+      error={!optional && !(value > -1) && !open}
       options={dropdownOptions}
       value={value < 0 ? '' : value}
-      onChange={(_, data) => onChange(data.value as number | number[])}
+      onChange={(_, data) => onChange(data.value === '' ? -1 : (data.value as number | number[]))}
       // Because the text is also red when error=true, we need to
       // keep a state whether the dropdown is open
       onOpen={() => changeOpen(true)}

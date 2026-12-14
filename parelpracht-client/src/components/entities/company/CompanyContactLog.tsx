@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { Button, Feed, Icon, Loader, Message } from 'semantic-ui-react';
 import { Client, Company, ContactLogEntry, ContactLogParams, Roles } from '../../../clients/server.generated';
-import { showTransientAlert } from '../../../stores/alerts/actionCreators';
+import { useAlertedRequest } from '../../../helpers/useAlertedRequest';
 import { authedUserHasOneOfRoles, authedUserHasRole } from '../../../stores/auth/selectors';
-import { getErrorMessage } from '../../../stores/errorHandling';
 import { RootState } from '../../../stores/store';
+import EditDeleteButtons from '../../EditDeleteButtons';
 import CompanyContactLogEntry from './CompanyContactLogEntry';
 import CompanyContactLogForm from './CompanyContactLogForm';
 
@@ -16,7 +16,7 @@ interface Props {
 
 function CompanyContactLog({ company }: Props) {
   const { t } = useTranslation();
-  const dispatch = useDispatch();
+  const alertedRequest = useAlertedRequest();
   const userId = useSelector((state: RootState) => state.auth.profile?.id);
   const isAdmin = useSelector((state: RootState) => authedUserHasRole(state, Roles.ADMIN));
   const canAdd = useSelector((state: RootState) => authedUserHasOneOfRoles(state, [Roles.GENERAL, Roles.ADMIN]));
@@ -39,32 +39,10 @@ function CompanyContactLog({ company }: Props) {
     fetchEntries().catch(console.error);
   }, [fetchEntries]);
 
-  /**
-   * Run a change on the server, show a toast with the result, and reload the log if it succeeded
-   */
   const change = async (request: Promise<unknown>, successMessage: string): Promise<boolean> => {
-    try {
-      await request;
-    } catch (e) {
-      dispatch(
-        showTransientAlert({
-          title: t('entities.contactLog.alerts.error'),
-          message: getErrorMessage(e),
-          type: 'error',
-        }),
-      );
-      return false;
-    }
-    dispatch(
-      showTransientAlert({
-        title: t('entities.contactLog.alerts.success'),
-        message: successMessage,
-        type: 'success',
-        displayTimeInMs: 3000,
-      }),
-    );
-    await fetchEntries();
-    return true;
+    const succeeded = await alertedRequest(request, successMessage);
+    if (succeeded) await fetchEntries();
+    return succeeded;
   };
 
   const save = async (params: ContactLogParams, entryId?: number) => {
@@ -132,10 +110,16 @@ function CompanyContactLog({ company }: Props) {
               key={entry.id}
               entry={entry}
               contact={company.contacts.find((c) => c.id === entry.contactId)}
-              canEdit={canAdd && (isAdmin || entry.createdBy.id === userId)}
-              editDisabled={openForm !== undefined}
-              onEdit={() => setOpenForm(entry.id)}
-              onDelete={() => remove(entry.id)}
+              actions={
+                canAdd &&
+                (isAdmin || entry.createdBy.id === userId) && (
+                  <EditDeleteButtons
+                    editDisabled={openForm !== undefined}
+                    onEdit={() => setOpenForm(entry.id)}
+                    onDelete={() => remove(entry.id)}
+                  />
+                )
+              }
             />
           ),
         )}

@@ -13,13 +13,18 @@ interface Props {
   onChange: (value: number | number[]) => void;
   correct?: boolean;
   role?: Roles;
+  /** Allow leaving the user empty. Clearing it calls onChange with -1 */
+  optional?: boolean;
+  /** User to always show as an option, even if they have been deleted or lost the role */
+  current?: { id: number; name: string };
+  placeholder?: string;
 }
 
 function UserSelector(props: Props & DropdownProps) {
   const [open, changeOpen] = useState(false);
 
   const { t } = useTranslation();
-  const { value, onChange, options, correct, role } = props;
+  const { value, onChange, options, correct, role, optional = false, current, placeholder } = props;
 
   const filteredOptions = role !== undefined ? options.filter((u) => u.roles.includes(role)) : options;
   const dropdownOptions = [...filteredOptions]
@@ -35,17 +40,21 @@ function UserSelector(props: Props & DropdownProps) {
       text: formatContactName(x.firstName, x.lastNamePreposition, x.lastName),
       value: x.id,
     }));
+  if (current && !dropdownOptions.some((x) => x.value === current.id)) {
+    dropdownOptions.push({ key: current.id, text: current.name, value: current.id });
+  }
 
   return (
     <Dropdown
-      placeholder={t('entity.user')}
+      placeholder={placeholder ?? t('entity.user')}
       search
       selection
       fluid
-      error={value < 1 && !open && correct !== true}
+      clearable={optional}
+      error={!optional && value < 1 && !open && correct !== true}
       options={dropdownOptions}
-      value={props.value}
-      onChange={(_, data) => onChange(data.value as number | number[])}
+      value={optional && value < 0 ? '' : value}
+      onChange={(_, data) => onChange(optional && data.value === '' ? -1 : (data.value as number | number[]))}
       onOpen={() => changeOpen(true)}
       onClose={() => changeOpen(false)}
     />

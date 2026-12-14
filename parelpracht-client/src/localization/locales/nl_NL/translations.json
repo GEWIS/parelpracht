@@ -162,8 +162,6 @@
       "alerts": {
         "added": "Item toegevoegd aan het contactlogboek.",
         "deleted": "Item verwijderd uit het contactlogboek.",
-        "error": "Fout",
-        "success": "Gelukt",
         "updated": "Item bijgewerkt."
       },
       "header": "Contactlogboek",
@@ -191,6 +189,37 @@
       }
     },
     "details": "Details",
+    "followUp": {
+      "add": "Vervolgactie toevoegen",
+      "alerts": {
+        "added": "Vervolgactie toegevoegd.",
+        "completed": "Vervolgactie afgerond.",
+        "deleted": "Vervolgactie verwijderd.",
+        "reopened": "Vervolgactie heropend.",
+        "updated": "Vervolgactie bijgewerkt."
+      },
+      "assignedTo": "Toegewezen aan {{name}}",
+      "complete": "Afronden",
+      "completedBy": "Afgerond door {{name}}",
+      "edit": "Vervolgactie bewerken",
+      "fromContactLog": "Uit het contactlogboek",
+      "overdue": "Te laat",
+      "plannedFor": "Gepland voor {{date}}",
+      "props": {
+        "assignedTo": "Toegewezen aan",
+        "date": "Datum",
+        "description": "Omschrijving",
+        "descriptionPlaceholder": "Bijvoorbeeld: stuur de brochure van de carrièrebeurs",
+        "nobody": "Niemand"
+      },
+      "quickDates": {
+        "oneMonth": "1 maand",
+        "oneWeek": "1 week",
+        "twoWeeks": "2 weken"
+      },
+      "reopen": "Heropenen",
+      "writtenBy": "Geschreven door {{name}}"
+    },
     "generalProps": {
       "ID": "ID",
       "amount": "Bedrag",
@@ -388,6 +417,7 @@
     "contract": "Contract",
     "contracts": "Contracten",
     "files": "Bestanden",
+    "followUp": "Vervolgactie",
     "insights": "Inzichten",
     "invoice": "Factuur",
     "invoices": "Facturen",
@@ -397,6 +427,7 @@
     "productinstance": "Product",
     "productinstances": "Producten",
     "products": "Producten",
+    "timeline": "Tijdlijn",
     "user": "Gebruiker",
     "users": "Gebruikers"
   },
@@ -450,9 +481,14 @@
     "myProfile": "Mijn profiel",
     "products": "Producten",
     "settings": "Instellingen",
+    "timeline": "Tijdlijn",
     "users": "Gebruikers"
   },
   "other": {
+    "alerts": {
+      "error": "Fout",
+      "success": "Gelukt"
+    },
     "dateTime": {
       "at": "om",
       "by": "door"
@@ -622,6 +658,21 @@
       },
       "total": "Totaa"
     },
+    "timeline": {
+      "allCompanies": "Alle bedrijven",
+      "assignedToMe": "Toegewezen aan mij",
+      "header": "Tijdlijn",
+      "loadError": "De tijdlijn kon niet worden geladen.",
+      "logContact": {
+        "description": "De vervolgactie is afgerond. Je kunt het contact toevoegen aan het logboek, of annuleren als er niets vast te leggen is.",
+        "header": "Contact met {{company}} vastleggen"
+      },
+      "noPast": "Er is nog niets vastgelegd of afgerond.",
+      "noUpcoming": "Er zijn geen openstaande vervolgacties.",
+      "past": "Geschiedenis",
+      "subheader": "Contact met bedrijven",
+      "upcoming": "Te doen"
+    },
     "setup": "Setup",
     "user": {
       "apiKey": {
@@ -651,7 +702,7 @@
       "permissions": "Rechten",
       "responsibilities": {
         "cancel": "Annuleren",
-        "description": "Je kunt je verantwoordelijkheden overdragen aan een andere Parelracht gebruiker. Hierdoor verschijnt zijn/haar naam op al jouw contracten en facturen.",
+        "description": "Je kunt je verantwoordelijkheden overdragen aan een andere Parelracht gebruiker. Hierdoor verschijnt zijn/haar naam op al jouw contracten, facturen en openstaande vervolgacties.",
         "header": "Verantwoordelijkheden",
         "transfer": "Overdragen",
         "transferButton": "Draag verantwoordelijkheden over"

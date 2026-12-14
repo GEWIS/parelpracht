@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Feed, Icon, Popup, Segment, SemanticICONS } from 'semantic-ui-react';
-import { Contact, ContactLogEntry, ContactLogType } from '../../../clients/server.generated';
+import { NavLink } from 'react-router-dom';
+import { Feed, Icon, Segment, SemanticICONS } from 'semantic-ui-react';
+import { ContactLogEntry, ContactLogType, ContactSummary, TimelineCompany } from '../../../clients/server.generated';
 import { formatContactLogType, formatContactName } from '../../../helpers/contact';
 import { formatDay } from '../../../helpers/timestamp';
 
@@ -15,23 +16,14 @@ const typeIcons: Record<ContactLogType, SemanticICONS> = {
 
 interface Props {
   entry: ContactLogEntry;
-  contact?: Contact;
-  canEdit: boolean;
-  editDisabled: boolean;
-  onEdit: () => void;
-  onDelete: () => Promise<void>;
+  contact?: Pick<ContactSummary, 'firstName' | 'lastNamePreposition' | 'lastName'>;
+  /** Company to show a link to. Leave out on the page of the company itself */
+  company?: TimelineCompany;
+  actions?: ReactNode;
 }
 
-function CompanyContactLogEntry({ entry, contact, canEdit, editDisabled, onEdit, onDelete }: Props) {
+function CompanyContactLogEntry({ entry, contact, company, actions }: Props) {
   const { t } = useTranslation();
-  const [deleting, setDeleting] = useState(false);
-
-  const remove = () => {
-    setDeleting(true);
-    onDelete()
-      .finally(() => setDeleting(false))
-      .catch(console.error);
-  };
 
   return (
     <Feed.Event>
@@ -41,6 +33,12 @@ function CompanyContactLogEntry({ entry, contact, canEdit, editDisabled, onEdit,
       <Feed.Content style={{ marginBottom: '1em' }}>
         <Feed.Date>{formatDay(entry.contactDate)}</Feed.Date>
         <Feed.Summary>
+          {company && (
+            <>
+              <NavLink to={`/company/${company.id}#${t('entity.contactLog').toLowerCase()}`}>{company.name}</NavLink>
+              {' · '}
+            </>
+          )}
           {formatContactLogType(entry.type)}
           {contact && ` · ${formatContactName(contact.firstName, contact.lastNamePreposition, contact.lastName)}`}
         </Feed.Summary>
@@ -51,45 +49,7 @@ function CompanyContactLogEntry({ entry, contact, canEdit, editDisabled, onEdit,
         </Feed.Extra>
         <Feed.Meta>
           <span>{t('entities.contactLog.writtenBy', { name: entry.createdBy.name })}</span>
-          {canEdit && (
-            <>
-              <Button
-                basic
-                size="mini"
-                icon="pencil"
-                style={{ marginLeft: '1em' }}
-                title={t('buttons.edit')}
-                aria-label={t('buttons.edit')}
-                disabled={editDisabled}
-                onClick={onEdit}
-              />
-              <Popup
-                trigger={
-                  <Button
-                    basic
-                    size="mini"
-                    icon="trash"
-                    title={t('buttons.delete.short')}
-                    aria-label={t('buttons.delete.short')}
-                  />
-                }
-                on="click"
-                hideOnScroll
-                header={t('buttons.delete.confirm')}
-                content={
-                  <Button
-                    color="red"
-                    onClick={remove}
-                    loading={deleting}
-                    disabled={deleting}
-                    style={{ marginTop: '0.5em' }}
-                  >
-                    {t('buttons.delete.short')}
-                  </Button>
-                }
-              />
-            </>
-          )}
+          {actions}
         </Feed.Meta>
       </Feed.Content>
     </Feed.Event>

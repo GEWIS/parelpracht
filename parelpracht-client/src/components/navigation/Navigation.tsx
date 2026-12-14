@@ -41,6 +41,12 @@ function Navigation() {
         <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN, Roles.AUDIT, Roles.FINANCIAL]} notFound={false}>
           <InvoicesMenu />
         </AuthorizationComponent>
+        <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN, Roles.AUDIT]} notFound={false}>
+          <Menu.Item as={NavLink} to="/timeline" title={t('mainMenu.timeline')}>
+            <Icon name="clock outline" />
+            <span>{t('mainMenu.timeline')}</span>
+          </Menu.Item>
+        </AuthorizationComponent>
         <Menu.Item as={NavLink} to="/insights" title={t('mainMenu.insights')}>
           <Icon name="line graph" />
           <span>{t('mainMenu.insights')}</span>

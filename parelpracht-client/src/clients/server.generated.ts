@@ -1073,6 +1073,120 @@ export class Client {
   }
 
   /**
+   * @param companyId (optional) Only return follow-ups of this company
+   * @param assignedToId (optional) Only return follow-ups assigned to this user
+   * @return Ok
+   */
+  getUpcoming(companyId: number | undefined, assignedToId: number | undefined): Promise<TimelineItem[]> {
+    let url_ = this.baseUrl + '/timeline/upcoming?';
+    if (companyId === null) throw new globalThis.Error("The parameter 'companyId' cannot be null.");
+    else if (companyId !== undefined) url_ += 'companyId=' + encodeURIComponent('' + companyId) + '&';
+    if (assignedToId === null) throw new globalThis.Error("The parameter 'assignedToId' cannot be null.");
+    else if (assignedToId !== undefined) url_ += 'assignedToId=' + encodeURIComponent('' + assignedToId) + '&';
+    url_ = url_.replace(/[?&]$/, '');
+
+    let options_: RequestInit = {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+      },
+    };
+
+    return this.http.fetch(url_, options_).then((_response: Response) => {
+      return this.processGetUpcoming(_response);
+    });
+  }
+
+  protected processGetUpcoming(response: Response): Promise<TimelineItem[]> {
+    const status = response.status;
+    let _headers: any = {};
+    if (response.headers && response.headers.forEach) {
+      response.headers.forEach((v: any, k: any) => (_headers[k] = v));
+    }
+    if (status === 200) {
+      return response.text().then((_responseText) => {
+        let result200: any = null;
+        let resultData200 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        if (Array.isArray(resultData200)) {
+          result200 = [] as any;
+          for (let item of resultData200) result200!.push(TimelineItem.fromJS(item));
+        } else {
+          result200 = null as any;
+        }
+        return result200;
+      });
+    } else if (status === 401) {
+      return response.text().then((_responseText) => {
+        let result401: any = null;
+        let resultData401 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result401 = WrappedApiError.fromJS(resultData401);
+        return throwException('A server side error occurred.', status, _responseText, _headers, result401);
+      });
+    } else if (status !== 200 && status !== 204) {
+      return response.text().then((_responseText) => {
+        return throwException('An unexpected server error occurred.', status, _responseText, _headers);
+      });
+    }
+    return Promise.resolve<TimelineItem[]>(null as any);
+  }
+
+  /**
+   * @param skip (optional) Number of items to skip
+   * @param take (optional) Number of items to return
+   * @param companyId (optional) Only return items of this company
+   * @return Ok
+   */
+  getPast(skip: number | undefined, take: number | undefined, companyId: number | undefined): Promise<TimelinePage> {
+    let url_ = this.baseUrl + '/timeline/past?';
+    if (skip === null) throw new globalThis.Error("The parameter 'skip' cannot be null.");
+    else if (skip !== undefined) url_ += 'skip=' + encodeURIComponent('' + skip) + '&';
+    if (take === null) throw new globalThis.Error("The parameter 'take' cannot be null.");
+    else if (take !== undefined) url_ += 'take=' + encodeURIComponent('' + take) + '&';
+    if (companyId === null) throw new globalThis.Error("The parameter 'companyId' cannot be null.");
+    else if (companyId !== undefined) url_ += 'companyId=' + encodeURIComponent('' + companyId) + '&';
+    url_ = url_.replace(/[?&]$/, '');
+
+    let options_: RequestInit = {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+      },
+    };
+
+    return this.http.fetch(url_, options_).then((_response: Response) => {
+      return this.processGetPast(_response);
+    });
+  }
+
+  protected processGetPast(response: Response): Promise<TimelinePage> {
+    const status = response.status;
+    let _headers: any = {};
+    if (response.headers && response.headers.forEach) {
+      response.headers.forEach((v: any, k: any) => (_headers[k] = v));
+    }
+    if (status === 200) {
+      return response.text().then((_responseText) => {
+        let result200: any = null;
+        let resultData200 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result200 = TimelinePage.fromJS(resultData200);
+        return result200;
+      });
+    } else if (status === 401) {
+      return response.text().then((_responseText) => {
+        let result401: any = null;
+        let resultData401 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result401 = WrappedApiError.fromJS(resultData401);
+        return throwException('A server side error occurred.', status, _responseText, _headers, result401);
+      });
+    } else if (status !== 200 && status !== 204) {
+      return response.text().then((_responseText) => {
+        return throwException('An unexpected server error occurred.', status, _responseText, _headers);
+      });
+    }
+    return Promise.resolve<TimelinePage>(null as any);
+  }
+
+  /**
    * @return No content
    */
   postSetup(body: SetupParams): Promise<void> {
@@ -4007,6 +4121,272 @@ export class Client {
       });
     }
     return Promise.resolve<BaseActivity>(null as any);
+  }
+
+  /**
+   * @param body Parameters to create this follow-up with
+   * @return Ok
+   */
+  createFollowUp(body: CreateFollowUpParams): Promise<FollowUpEntry> {
+    let url_ = this.baseUrl + '/follow-up';
+    url_ = url_.replace(/[?&]$/, '');
+
+    const content_ = JSON.stringify(body);
+
+    let options_: RequestInit = {
+      body: content_,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+    };
+
+    return this.http.fetch(url_, options_).then((_response: Response) => {
+      return this.processCreateFollowUp(_response);
+    });
+  }
+
+  protected processCreateFollowUp(response: Response): Promise<FollowUpEntry> {
+    const status = response.status;
+    let _headers: any = {};
+    if (response.headers && response.headers.forEach) {
+      response.headers.forEach((v: any, k: any) => (_headers[k] = v));
+    }
+    if (status === 200) {
+      return response.text().then((_responseText) => {
+        let result200: any = null;
+        let resultData200 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result200 = FollowUpEntry.fromJS(resultData200);
+        return result200;
+      });
+    } else if (status === 401) {
+      return response.text().then((_responseText) => {
+        let result401: any = null;
+        let resultData401 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result401 = WrappedApiError.fromJS(resultData401);
+        return throwException('A server side error occurred.', status, _responseText, _headers, result401);
+      });
+    } else if (status !== 200 && status !== 204) {
+      return response.text().then((_responseText) => {
+        return throwException('An unexpected server error occurred.', status, _responseText, _headers);
+      });
+    }
+    return Promise.resolve<FollowUpEntry>(null as any);
+  }
+
+  /**
+   * @param id ID of the follow-up
+   * @param body All parameters of the follow-up. The contact person and assignee are removed if they are left out
+   * @return Ok
+   */
+  updateFollowUp(id: number, body: FollowUpParams): Promise<FollowUpEntry> {
+    let url_ = this.baseUrl + '/follow-up/{id}';
+    if (id === undefined || id === null) throw new globalThis.Error("The parameter 'id' must be defined.");
+    url_ = url_.replace('{id}', encodeURIComponent('' + id));
+    url_ = url_.replace(/[?&]$/, '');
+
+    const content_ = JSON.stringify(body);
+
+    let options_: RequestInit = {
+      body: content_,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+    };
+
+    return this.http.fetch(url_, options_).then((_response: Response) => {
+      return this.processUpdateFollowUp(_response);
+    });
+  }
+
+  protected processUpdateFollowUp(response: Response): Promise<FollowUpEntry> {
+    const status = response.status;
+    let _headers: any = {};
+    if (response.headers && response.headers.forEach) {
+      response.headers.forEach((v: any, k: any) => (_headers[k] = v));
+    }
+    if (status === 200) {
+      return response.text().then((_responseText) => {
+        let result200: any = null;
+        let resultData200 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result200 = FollowUpEntry.fromJS(resultData200);
+        return result200;
+      });
+    } else if (status === 401) {
+      return response.text().then((_responseText) => {
+        let result401: any = null;
+        let resultData401 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result401 = WrappedApiError.fromJS(resultData401);
+        return throwException('A server side error occurred.', status, _responseText, _headers, result401);
+      });
+    } else if (status === 403) {
+      return response.text().then((_responseText) => {
+        let result403: any = null;
+        let resultData403 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result403 = WrappedApiError.fromJS(resultData403);
+        return throwException('A server side error occurred.', status, _responseText, _headers, result403);
+      });
+    } else if (status !== 200 && status !== 204) {
+      return response.text().then((_responseText) => {
+        return throwException('An unexpected server error occurred.', status, _responseText, _headers);
+      });
+    }
+    return Promise.resolve<FollowUpEntry>(null as any);
+  }
+
+  /**
+   * @param id ID of the follow-up
+   * @return No content
+   */
+  deleteFollowUp(id: number): Promise<void> {
+    let url_ = this.baseUrl + '/follow-up/{id}';
+    if (id === undefined || id === null) throw new globalThis.Error("The parameter 'id' must be defined.");
+    url_ = url_.replace('{id}', encodeURIComponent('' + id));
+    url_ = url_.replace(/[?&]$/, '');
+
+    let options_: RequestInit = {
+      method: 'DELETE',
+      headers: {},
+    };
+
+    return this.http.fetch(url_, options_).then((_response: Response) => {
+      return this.processDeleteFollowUp(_response);
+    });
+  }
+
+  protected processDeleteFollowUp(response: Response): Promise<void> {
+    const status = response.status;
+    let _headers: any = {};
+    if (response.headers && response.headers.forEach) {
+      response.headers.forEach((v: any, k: any) => (_headers[k] = v));
+    }
+    if (status === 204) {
+      return response.text().then((_responseText) => {
+        return;
+      });
+    } else if (status === 401) {
+      return response.text().then((_responseText) => {
+        let result401: any = null;
+        let resultData401 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result401 = WrappedApiError.fromJS(resultData401);
+        return throwException('A server side error occurred.', status, _responseText, _headers, result401);
+      });
+    } else if (status === 403) {
+      return response.text().then((_responseText) => {
+        let result403: any = null;
+        let resultData403 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result403 = WrappedApiError.fromJS(resultData403);
+        return throwException('A server side error occurred.', status, _responseText, _headers, result403);
+      });
+    } else if (status !== 200 && status !== 204) {
+      return response.text().then((_responseText) => {
+        return throwException('An unexpected server error occurred.', status, _responseText, _headers);
+      });
+    }
+    return Promise.resolve<void>(null as any);
+  }
+
+  /**
+   * @param id ID of the follow-up
+   * @return Ok
+   */
+  completeFollowUp(id: number): Promise<FollowUpEntry> {
+    let url_ = this.baseUrl + '/follow-up/{id}/complete';
+    if (id === undefined || id === null) throw new globalThis.Error("The parameter 'id' must be defined.");
+    url_ = url_.replace('{id}', encodeURIComponent('' + id));
+    url_ = url_.replace(/[?&]$/, '');
+
+    let options_: RequestInit = {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+      },
+    };
+
+    return this.http.fetch(url_, options_).then((_response: Response) => {
+      return this.processCompleteFollowUp(_response);
+    });
+  }
+
+  protected processCompleteFollowUp(response: Response): Promise<FollowUpEntry> {
+    const status = response.status;
+    let _headers: any = {};
+    if (response.headers && response.headers.forEach) {
+      response.headers.forEach((v: any, k: any) => (_headers[k] = v));
+    }
+    if (status === 200) {
+      return response.text().then((_responseText) => {
+        let result200: any = null;
+        let resultData200 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result200 = FollowUpEntry.fromJS(resultData200);
+        return result200;
+      });
+    } else if (status === 401) {
+      return response.text().then((_responseText) => {
+        let result401: any = null;
+        let resultData401 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result401 = WrappedApiError.fromJS(resultData401);
+        return throwException('A server side error occurred.', status, _responseText, _headers, result401);
+      });
+    } else if (status !== 200 && status !== 204) {
+      return response.text().then((_responseText) => {
+        return throwException('An unexpected server error occurred.', status, _responseText, _headers);
+      });
+    }
+    return Promise.resolve<FollowUpEntry>(null as any);
+  }
+
+  /**
+   * @param id ID of the follow-up
+   * @return Ok
+   */
+  reopenFollowUp(id: number): Promise<FollowUpEntry> {
+    let url_ = this.baseUrl + '/follow-up/{id}/reopen';
+    if (id === undefined || id === null) throw new globalThis.Error("The parameter 'id' must be defined.");
+    url_ = url_.replace('{id}', encodeURIComponent('' + id));
+    url_ = url_.replace(/[?&]$/, '');
+
+    let options_: RequestInit = {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+      },
+    };
+
+    return this.http.fetch(url_, options_).then((_response: Response) => {
+      return this.processReopenFollowUp(_response);
+    });
+  }
+
+  protected processReopenFollowUp(response: Response): Promise<FollowUpEntry> {
+    const status = response.status;
+    let _headers: any = {};
+    if (response.headers && response.headers.forEach) {
+      response.headers.forEach((v: any, k: any) => (_headers[k] = v));
+    }
+    if (status === 200) {
+      return response.text().then((_responseText) => {
+        let result200: any = null;
+        let resultData200 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result200 = FollowUpEntry.fromJS(resultData200);
+        return result200;
+      });
+    } else if (status === 401) {
+      return response.text().then((_responseText) => {
+        let result401: any = null;
+        let resultData401 = _responseText === '' ? null : JSON.parse(_responseText, this.jsonParseReviver);
+        result401 = WrappedApiError.fromJS(resultData401);
+        return throwException('A server side error occurred.', status, _responseText, _headers, result401);
+      });
+    } else if (status !== 200 && status !== 204) {
+      return response.text().then((_responseText) => {
+        return throwException('An unexpected server error occurred.', status, _responseText, _headers);
+      });
+    }
+    return Promise.resolve<FollowUpEntry>(null as any);
   }
 
   /**
@@ -10677,6 +11057,139 @@ export interface ICreatedAtOrUpdatedAtOrDeletedAtOrContactDateOrTypeOrNotes_ {
 }
 
 /** From T, pick a set of properties whose keys are in the union K */
+export class CreatedAtOrUpdatedAtOrDeletedAtOrDateOrDescriptionOrCompletedAt_
+  implements ICreatedAtOrUpdatedAtOrDeletedAtOrDateOrDescriptionOrCompletedAt_
+{
+  /** Date at which this entity has been created */
+  createdAt!: Date;
+  /** Date at which this entity has last been updated */
+  updatedAt!: Date;
+  /** If this entity has been soft-deleted, this is the date at which the entity has been deleted */
+  deletedAt?: Date;
+  /** Day on which the company should be contacted (YYYY-MM-DD) */
+  date!: string;
+  description!: string;
+  /** When this follow-up was completed. Empty while it is open */
+  completedAt!: Date;
+
+  [key: string]: any;
+
+  constructor(data?: ICreatedAtOrUpdatedAtOrDeletedAtOrDateOrDescriptionOrCompletedAt_) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      for (var property in _data) {
+        if (_data.hasOwnProperty(property)) this[property] = _data[property];
+      }
+      this.createdAt = _data['createdAt'] ? new Date(_data['createdAt'].toString()) : (undefined as any);
+      this.updatedAt = _data['updatedAt'] ? new Date(_data['updatedAt'].toString()) : (undefined as any);
+      this.deletedAt = _data['deletedAt'] ? new Date(_data['deletedAt'].toString()) : (undefined as any);
+      this.date = _data['date'];
+      this.description = _data['description'];
+      this.completedAt = _data['completedAt'] ? new Date(_data['completedAt'].toString()) : (undefined as any);
+    }
+  }
+
+  static fromJS(data: any): CreatedAtOrUpdatedAtOrDeletedAtOrDateOrDescriptionOrCompletedAt_ {
+    data = typeof data === 'object' ? data : {};
+    let result = new CreatedAtOrUpdatedAtOrDeletedAtOrDateOrDescriptionOrCompletedAt_();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    for (var property in this) {
+      if (this.hasOwnProperty(property)) data[property] = this[property];
+    }
+    data['createdAt'] = this.createdAt ? this.createdAt.toISOString() : (undefined as any);
+    data['updatedAt'] = this.updatedAt ? this.updatedAt.toISOString() : (undefined as any);
+    data['deletedAt'] = this.deletedAt ? this.deletedAt.toISOString() : (undefined as any);
+    data['date'] = this.date;
+    data['description'] = this.description;
+    data['completedAt'] = this.completedAt ? this.completedAt.toISOString() : (undefined as any);
+    return data;
+  }
+}
+
+/** From T, pick a set of properties whose keys are in the union K */
+export interface ICreatedAtOrUpdatedAtOrDeletedAtOrDateOrDescriptionOrCompletedAt_ {
+  /** Date at which this entity has been created */
+  createdAt: Date;
+  /** Date at which this entity has last been updated */
+  updatedAt: Date;
+  /** If this entity has been soft-deleted, this is the date at which the entity has been deleted */
+  deletedAt?: Date;
+  /** Day on which the company should be contacted (YYYY-MM-DD) */
+  date: string;
+  description: string;
+  /** When this follow-up was completed. Empty while it is open */
+  completedAt: Date;
+
+  [key: string]: any;
+}
+
+export class FollowUpGDPRResponse
+  extends CreatedAtOrUpdatedAtOrDeletedAtOrDateOrDescriptionOrCompletedAt_
+  implements IFollowUpGDPRResponse
+{
+  completedByYou!: boolean;
+  assignedToYou!: boolean;
+  createdByYou!: boolean;
+
+  [key: string]: any;
+
+  constructor(data?: IFollowUpGDPRResponse) {
+    super(data);
+  }
+
+  override init(_data?: any) {
+    super.init(_data);
+    if (_data) {
+      for (var property in _data) {
+        if (_data.hasOwnProperty(property)) this[property] = _data[property];
+      }
+      this.completedByYou = _data['completedByYou'];
+      this.assignedToYou = _data['assignedToYou'];
+      this.createdByYou = _data['createdByYou'];
+    }
+  }
+
+  static override fromJS(data: any): FollowUpGDPRResponse {
+    data = typeof data === 'object' ? data : {};
+    let result = new FollowUpGDPRResponse();
+    result.init(data);
+    return result;
+  }
+
+  override toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    for (var property in this) {
+      if (this.hasOwnProperty(property)) data[property] = this[property];
+    }
+    data['completedByYou'] = this.completedByYou;
+    data['assignedToYou'] = this.assignedToYou;
+    data['createdByYou'] = this.createdByYou;
+    super.toJSON(data);
+    return data;
+  }
+}
+
+export interface IFollowUpGDPRResponse extends ICreatedAtOrUpdatedAtOrDeletedAtOrDateOrDescriptionOrCompletedAt_ {
+  completedByYou: boolean;
+  assignedToYou: boolean;
+  createdByYou: boolean;
+
+  [key: string]: any;
+}
+
+/** From T, pick a set of properties whose keys are in the union K */
 export class CreatedAtOrUpdatedAtOrDeletedAtOrNameOrDownloadNameOrLocation_
   implements ICreatedAtOrUpdatedAtOrDeletedAtOrNameOrDownloadNameOrLocation_
 {
@@ -11370,6 +11883,390 @@ export interface IUserGDPRDumpResponse {
   replyToEmail: string;
   companies: Companies[];
   products: Products[];
+}
+
+export enum TimelineItemKind {
+  FOLLOW_UP = 'FOLLOW_UP',
+  CONTACT_LOG = 'CONTACT_LOG',
+}
+
+export class TimelineCompany implements ITimelineCompany {
+  id!: number;
+  name!: string;
+
+  constructor(data?: ITimelineCompany) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      this.id = _data['id'];
+      this.name = _data['name'];
+    }
+  }
+
+  static fromJS(data: any): TimelineCompany {
+    data = typeof data === 'object' ? data : {};
+    let result = new TimelineCompany();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    data['id'] = this.id;
+    data['name'] = this.name;
+    return data;
+  }
+}
+
+export interface ITimelineCompany {
+  id: number;
+  name: string;
+}
+
+export class FollowUpUser implements IFollowUpUser {
+  id!: number;
+  name!: string;
+
+  constructor(data?: IFollowUpUser) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      this.id = _data['id'];
+      this.name = _data['name'];
+    }
+  }
+
+  static fromJS(data: any): FollowUpUser {
+    data = typeof data === 'object' ? data : {};
+    let result = new FollowUpUser();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    data['id'] = this.id;
+    data['name'] = this.name;
+    return data;
+  }
+}
+
+export interface IFollowUpUser {
+  id: number;
+  name: string;
+}
+
+export class FollowUpEntry implements IFollowUpEntry {
+  id!: number;
+  createdAt!: Date;
+  updatedAt!: Date;
+  date!: string;
+  description!: string;
+  companyId!: number;
+  contactId?: number;
+  contactLogEntryId?: number;
+  assignedTo?: FollowUpUser;
+  /** Empty while the follow-up is open */
+  completedAt?: Date;
+  completedBy?: FollowUpUser;
+  createdBy!: FollowUpUser;
+
+  constructor(data?: IFollowUpEntry) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+    if (!data) {
+      this.createdBy = new FollowUpUser();
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      this.id = _data['id'];
+      this.createdAt = _data['createdAt'] ? new Date(_data['createdAt'].toString()) : (undefined as any);
+      this.updatedAt = _data['updatedAt'] ? new Date(_data['updatedAt'].toString()) : (undefined as any);
+      this.date = _data['date'];
+      this.description = _data['description'];
+      this.companyId = _data['companyId'];
+      this.contactId = _data['contactId'];
+      this.contactLogEntryId = _data['contactLogEntryId'];
+      this.assignedTo = _data['assignedTo'] ? FollowUpUser.fromJS(_data['assignedTo']) : (undefined as any);
+      this.completedAt = _data['completedAt'] ? new Date(_data['completedAt'].toString()) : (undefined as any);
+      this.completedBy = _data['completedBy'] ? FollowUpUser.fromJS(_data['completedBy']) : (undefined as any);
+      this.createdBy = _data['createdBy'] ? FollowUpUser.fromJS(_data['createdBy']) : new FollowUpUser();
+    }
+  }
+
+  static fromJS(data: any): FollowUpEntry {
+    data = typeof data === 'object' ? data : {};
+    let result = new FollowUpEntry();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    data['id'] = this.id;
+    data['createdAt'] = this.createdAt ? this.createdAt.toISOString() : (undefined as any);
+    data['updatedAt'] = this.updatedAt ? this.updatedAt.toISOString() : (undefined as any);
+    data['date'] = this.date;
+    data['description'] = this.description;
+    data['companyId'] = this.companyId;
+    data['contactId'] = this.contactId;
+    data['contactLogEntryId'] = this.contactLogEntryId;
+    data['assignedTo'] = this.assignedTo ? this.assignedTo.toJSON() : (undefined as any);
+    data['completedAt'] = this.completedAt ? this.completedAt.toISOString() : (undefined as any);
+    data['completedBy'] = this.completedBy ? this.completedBy.toJSON() : (undefined as any);
+    data['createdBy'] = this.createdBy ? this.createdBy.toJSON() : (undefined as any);
+    return data;
+  }
+}
+
+export interface IFollowUpEntry {
+  id: number;
+  createdAt: Date;
+  updatedAt: Date;
+  date: string;
+  description: string;
+  companyId: number;
+  contactId?: number;
+  contactLogEntryId?: number;
+  assignedTo?: FollowUpUser;
+  /** Empty while the follow-up is open */
+  completedAt?: Date;
+  completedBy?: FollowUpUser;
+  createdBy: FollowUpUser;
+}
+
+export class ContactLogAuthor implements IContactLogAuthor {
+  id!: number;
+  name!: string;
+
+  constructor(data?: IContactLogAuthor) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      this.id = _data['id'];
+      this.name = _data['name'];
+    }
+  }
+
+  static fromJS(data: any): ContactLogAuthor {
+    data = typeof data === 'object' ? data : {};
+    let result = new ContactLogAuthor();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    data['id'] = this.id;
+    data['name'] = this.name;
+    return data;
+  }
+}
+
+export interface IContactLogAuthor {
+  id: number;
+  name: string;
+}
+
+export class ContactLogEntry implements IContactLogEntry {
+  id!: number;
+  createdAt!: Date;
+  updatedAt!: Date;
+  contactDate!: string;
+  type!: ContactLogType;
+  notes!: string;
+  contactId?: number;
+  createdBy!: ContactLogAuthor;
+
+  constructor(data?: IContactLogEntry) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+    if (!data) {
+      this.createdBy = new ContactLogAuthor();
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      this.id = _data['id'];
+      this.createdAt = _data['createdAt'] ? new Date(_data['createdAt'].toString()) : (undefined as any);
+      this.updatedAt = _data['updatedAt'] ? new Date(_data['updatedAt'].toString()) : (undefined as any);
+      this.contactDate = _data['contactDate'];
+      this.type = _data['type'];
+      this.notes = _data['notes'];
+      this.contactId = _data['contactId'];
+      this.createdBy = _data['createdBy'] ? ContactLogAuthor.fromJS(_data['createdBy']) : new ContactLogAuthor();
+    }
+  }
+
+  static fromJS(data: any): ContactLogEntry {
+    data = typeof data === 'object' ? data : {};
+    let result = new ContactLogEntry();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    data['id'] = this.id;
+    data['createdAt'] = this.createdAt ? this.createdAt.toISOString() : (undefined as any);
+    data['updatedAt'] = this.updatedAt ? this.updatedAt.toISOString() : (undefined as any);
+    data['contactDate'] = this.contactDate;
+    data['type'] = this.type;
+    data['notes'] = this.notes;
+    data['contactId'] = this.contactId;
+    data['createdBy'] = this.createdBy ? this.createdBy.toJSON() : (undefined as any);
+    return data;
+  }
+}
+
+export interface IContactLogEntry {
+  id: number;
+  createdAt: Date;
+  updatedAt: Date;
+  contactDate: string;
+  type: ContactLogType;
+  notes: string;
+  contactId?: number;
+  createdBy: ContactLogAuthor;
+}
+
+export class TimelineItem implements ITimelineItem {
+  kind!: TimelineItemKind;
+  /** Day on which the item is shown in the timeline (YYYY-MM-DD) */
+  date!: string;
+  company!: TimelineCompany;
+  /** Only present if the kind is FOLLOW_UP */
+  followUp?: FollowUpEntry;
+  /** Only present if the kind is CONTACT_LOG */
+  contactLogEntry?: ContactLogEntry;
+
+  constructor(data?: ITimelineItem) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+    if (!data) {
+      this.company = new TimelineCompany();
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      this.kind = _data['kind'];
+      this.date = _data['date'];
+      this.company = _data['company'] ? TimelineCompany.fromJS(_data['company']) : new TimelineCompany();
+      this.followUp = _data['followUp'] ? FollowUpEntry.fromJS(_data['followUp']) : (undefined as any);
+      this.contactLogEntry = _data['contactLogEntry']
+        ? ContactLogEntry.fromJS(_data['contactLogEntry'])
+        : (undefined as any);
+    }
+  }
+
+  static fromJS(data: any): TimelineItem {
+    data = typeof data === 'object' ? data : {};
+    let result = new TimelineItem();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    data['kind'] = this.kind;
+    data['date'] = this.date;
+    data['company'] = this.company ? this.company.toJSON() : (undefined as any);
+    data['followUp'] = this.followUp ? this.followUp.toJSON() : (undefined as any);
+    data['contactLogEntry'] = this.contactLogEntry ? this.contactLogEntry.toJSON() : (undefined as any);
+    return data;
+  }
+}
+
+export interface ITimelineItem {
+  kind: TimelineItemKind;
+  /** Day on which the item is shown in the timeline (YYYY-MM-DD) */
+  date: string;
+  company: TimelineCompany;
+  /** Only present if the kind is FOLLOW_UP */
+  followUp?: FollowUpEntry;
+  /** Only present if the kind is CONTACT_LOG */
+  contactLogEntry?: ContactLogEntry;
+}
+
+export class TimelinePage implements ITimelinePage {
+  list!: TimelineItem[];
+  /** Total number of items, over all pages */
+  count!: number;
+
+  constructor(data?: ITimelinePage) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+    if (!data) {
+      this.list = [];
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      if (Array.isArray(_data['list'])) {
+        this.list = [] as any;
+        for (let item of _data['list']) this.list!.push(TimelineItem.fromJS(item));
+      }
+      this.count = _data['count'];
+    }
+  }
+
+  static fromJS(data: any): TimelinePage {
+    data = typeof data === 'object' ? data : {};
+    let result = new TimelinePage();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    if (Array.isArray(this.list)) {
+      data['list'] = [];
+      for (let item of this.list) data['list'].push(item ? item.toJSON() : (undefined as any));
+    }
+    data['count'] = this.count;
+    return data;
+  }
+}
+
+export interface ITimelinePage {
+  list: TimelineItem[];
+  /** Total number of items, over all pages */
+  count: number;
 }
 
 export class SetupParams implements ISetupParams {
@@ -13605,6 +14502,122 @@ export interface IInvoiceStatusParams {
   subType: InvoiceStatus;
 }
 
+export class CreateFollowUpParams implements ICreateFollowUpParams {
+  /** Day on which the company should be contacted (YYYY-MM-DD) */
+  date!: string;
+  description!: string;
+  /** Contact person of the company. Leave out if there is none */
+  contactId?: number;
+  /** User with the general role. Leave out if nobody is assigned */
+  assignedToId?: number;
+  companyId!: number;
+  /** Contact log entry of the same company that this follow-up came from */
+  contactLogEntryId?: number;
+
+  constructor(data?: ICreateFollowUpParams) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      this.date = _data['date'];
+      this.description = _data['description'];
+      this.contactId = _data['contactId'];
+      this.assignedToId = _data['assignedToId'];
+      this.companyId = _data['companyId'];
+      this.contactLogEntryId = _data['contactLogEntryId'];
+    }
+  }
+
+  static fromJS(data: any): CreateFollowUpParams {
+    data = typeof data === 'object' ? data : {};
+    let result = new CreateFollowUpParams();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    data['date'] = this.date;
+    data['description'] = this.description;
+    data['contactId'] = this.contactId;
+    data['assignedToId'] = this.assignedToId;
+    data['companyId'] = this.companyId;
+    data['contactLogEntryId'] = this.contactLogEntryId;
+    return data;
+  }
+}
+
+export interface ICreateFollowUpParams {
+  /** Day on which the company should be contacted (YYYY-MM-DD) */
+  date: string;
+  description: string;
+  /** Contact person of the company. Leave out if there is none */
+  contactId?: number;
+  /** User with the general role. Leave out if nobody is assigned */
+  assignedToId?: number;
+  companyId: number;
+  /** Contact log entry of the same company that this follow-up came from */
+  contactLogEntryId?: number;
+}
+
+export class FollowUpParams implements IFollowUpParams {
+  /** Day on which the company should be contacted (YYYY-MM-DD) */
+  date!: string;
+  description!: string;
+  /** Contact person of the company. Leave out if there is none */
+  contactId?: number;
+  /** User with the general role. Leave out if nobody is assigned */
+  assignedToId?: number;
+
+  constructor(data?: IFollowUpParams) {
+    if (data) {
+      for (var property in data) {
+        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
+      }
+    }
+  }
+
+  init(_data?: any) {
+    if (_data) {
+      this.date = _data['date'];
+      this.description = _data['description'];
+      this.contactId = _data['contactId'];
+      this.assignedToId = _data['assignedToId'];
+    }
+  }
+
+  static fromJS(data: any): FollowUpParams {
+    data = typeof data === 'object' ? data : {};
+    let result = new FollowUpParams();
+    result.init(data);
+    return result;
+  }
+
+  toJSON(data?: any) {
+    data = typeof data === 'object' ? data : {};
+    data['date'] = this.date;
+    data['description'] = this.description;
+    data['contactId'] = this.contactId;
+    data['assignedToId'] = this.assignedToId;
+    return data;
+  }
+}
+
+export interface IFollowUpParams {
+  /** Day on which the company should be contacted (YYYY-MM-DD) */
+  date: string;
+  description: string;
+  /** Contact person of the company. Leave out if there is none */
+  contactId?: number;
+  /** User with the general role. Leave out if nobody is assigned */
+  assignedToId?: number;
+}
+
 export class ContractListResponse implements IContractListResponse {
   list!: Contract[];
   count!: number;
@@ -14899,111 +15912,6 @@ export interface IPartial_CompanyParams_ {
   [key: string]: any;
 }
 
-export class ContactLogAuthor implements IContactLogAuthor {
-  id!: number;
-  name!: string;
-
-  constructor(data?: IContactLogAuthor) {
-    if (data) {
-      for (var property in data) {
-        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
-      }
-    }
-  }
-
-  init(_data?: any) {
-    if (_data) {
-      this.id = _data['id'];
-      this.name = _data['name'];
-    }
-  }
-
-  static fromJS(data: any): ContactLogAuthor {
-    data = typeof data === 'object' ? data : {};
-    let result = new ContactLogAuthor();
-    result.init(data);
-    return result;
-  }
-
-  toJSON(data?: any) {
-    data = typeof data === 'object' ? data : {};
-    data['id'] = this.id;
-    data['name'] = this.name;
-    return data;
-  }
-}
-
-export interface IContactLogAuthor {
-  id: number;
-  name: string;
-}
-
-export class ContactLogEntry implements IContactLogEntry {
-  id!: number;
-  createdAt!: Date;
-  updatedAt!: Date;
-  contactDate!: string;
-  type!: ContactLogType;
-  notes!: string;
-  contactId?: number;
-  createdBy!: ContactLogAuthor;
-
-  constructor(data?: IContactLogEntry) {
-    if (data) {
-      for (var property in data) {
-        if (data.hasOwnProperty(property)) (this as any)[property] = (data as any)[property];
-      }
-    }
-    if (!data) {
-      this.createdBy = new ContactLogAuthor();
-    }
-  }
-
-  init(_data?: any) {
-    if (_data) {
-      this.id = _data['id'];
-      this.createdAt = _data['createdAt'] ? new Date(_data['createdAt'].toString()) : (undefined as any);
-      this.updatedAt = _data['updatedAt'] ? new Date(_data['updatedAt'].toString()) : (undefined as any);
-      this.contactDate = _data['contactDate'];
-      this.type = _data['type'];
-      this.notes = _data['notes'];
-      this.contactId = _data['contactId'];
-      this.createdBy = _data['createdBy'] ? ContactLogAuthor.fromJS(_data['createdBy']) : new ContactLogAuthor();
-    }
-  }
-
-  static fromJS(data: any): ContactLogEntry {
-    data = typeof data === 'object' ? data : {};
-    let result = new ContactLogEntry();
-    result.init(data);
-    return result;
-  }
-
-  toJSON(data?: any) {
-    data = typeof data === 'object' ? data : {};
-    data['id'] = this.id;
-    data['createdAt'] = this.createdAt ? this.createdAt.toISOString() : (undefined as any);
-    data['updatedAt'] = this.updatedAt ? this.updatedAt.toISOString() : (undefined as any);
-    data['contactDate'] = this.contactDate;
-    data['type'] = this.type;
-    data['notes'] = this.notes;
-    data['contactId'] = this.contactId;
-    data['createdBy'] = this.createdBy ? this.createdBy.toJSON() : (undefined as any);
-    return data;
-  }
-}
-
-export interface IContactLogEntry {
-  id: number;
-  createdAt: Date;
-  updatedAt: Date;
-  contactDate: string;
-  type: ContactLogType;
-  notes: string;
-  contactId?: number;
-  createdBy: ContactLogAuthor;
-}
-
 export class ContactLogParams implements IContactLogParams {
   /** Day on which the contact took place (YYYY-MM-DD), not in the future */
   contactDate!: string;
@@ -15336,6 +16244,7 @@ export class Companies extends Name_ implements ICompanies {
   invoices!: InvoiceGDPRResponse[];
   contracts!: ContractGDPRResponse[];
   files!: CreatedAtOrUpdatedAtOrDeletedAtOrNameOrDownloadNameOrLocation_[];
+  followUps!: FollowUpGDPRResponse[];
   contactLog!: CreatedAtOrUpdatedAtOrDeletedAtOrContactDateOrTypeOrNotes_[];
   activities!: CreatedAtOrUpdatedAtOrDeletedAtOrTypeOrDescriptionDutchOrDescriptionEnglish_[];
 
@@ -15347,6 +16256,7 @@ export class Companies extends Name_ implements ICompanies {
       this.invoices = [];
       this.contracts = [];
       this.files = [];
+      this.followUps = [];
       this.contactLog = [];
       this.activities = [];
     }
@@ -15370,6 +16280,10 @@ export class Companies extends Name_ implements ICompanies {
         this.files = [] as any;
         for (let item of _data['files'])
           this.files!.push(CreatedAtOrUpdatedAtOrDeletedAtOrNameOrDownloadNameOrLocation_.fromJS(item));
+      }
+      if (Array.isArray(_data['followUps'])) {
+        this.followUps = [] as any;
+        for (let item of _data['followUps']) this.followUps!.push(FollowUpGDPRResponse.fromJS(item));
       }
       if (Array.isArray(_data['contactLog'])) {
         this.contactLog = [] as any;
@@ -15410,6 +16324,10 @@ export class Companies extends Name_ implements ICompanies {
       data['files'] = [];
       for (let item of this.files) data['files'].push(item ? item.toJSON() : (undefined as any));
     }
+    if (Array.isArray(this.followUps)) {
+      data['followUps'] = [];
+      for (let item of this.followUps) data['followUps'].push(item ? item.toJSON() : (undefined as any));
+    }
     if (Array.isArray(this.contactLog)) {
       data['contactLog'] = [];
       for (let item of this.contactLog) data['contactLog'].push(item ? item.toJSON() : (undefined as any));
@@ -15427,6 +16345,7 @@ export interface ICompanies extends IName_ {
   invoices: InvoiceGDPRResponse[];
   contracts: ContractGDPRResponse[];
   files: CreatedAtOrUpdatedAtOrDeletedAtOrNameOrDownloadNameOrLocation_[];
+  followUps: FollowUpGDPRResponse[];
   contactLog: CreatedAtOrUpdatedAtOrDeletedAtOrContactDateOrTypeOrNotes_[];
   activities: CreatedAtOrUpdatedAtOrDeletedAtOrTypeOrDescriptionDutchOrDescriptionEnglish_[];
 

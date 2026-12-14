@@ -33,6 +33,7 @@ import DashboardPage from './pages/DashboardPage';
 import NotFound from './pages/NotFound';
 import NoRights from './pages/NoRights';
 import Insights from './pages/Insights';
+import TimelinePage from './pages/TimelinePage';
 import ProductCategoriesPage from './pages/ProductCategoriesPage';
 import ProductCategoriesCreatePage from './pages/ProductCategoriesCreatePage';
 import ProductCategoryModal from './pages/ProductCategoryModal';
@@ -380,6 +381,17 @@ function Routes(props: Props) {
           ),
         },
       ],
+    },
+    /**
+     * TIMELINE
+     */
+    {
+      path: '/timeline',
+      element: (
+        <AuthorizationComponent roles={[Roles.GENERAL, Roles.ADMIN, Roles.AUDIT]} notFound>
+          <TimelinePage />
+        </AuthorizationComponent>
+      ),
     },
     /**
      * INSIGHTS
