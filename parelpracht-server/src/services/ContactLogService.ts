@@ -52,6 +52,19 @@ export default class ContactLogService {
     return entries.map((entry) => this.toContactLogEntry(entry));
   }
 
+  /**
+   * Get the newest entries with their company, and the total number of entries
+   */
+  async getNewestEntries(take: number, companyId?: number): Promise<[CompanyContactLog[], number]> {
+    return this.repo.findAndCount({
+      where: { companyId },
+      relations: { createdBy: true, company: true },
+      order: { contactDate: 'DESC', createdAt: 'DESC', id: 'DESC' },
+      take,
+      withDeleted: true,
+    });
+  }
+
   async createEntry(companyId: number, params: ContactLogParams, actor: User): Promise<ContactLogEntry> {
     await this.checkCompanyExists(companyId);
     await this.checkContactInCompany(companyId, params.contactId);
@@ -123,7 +136,7 @@ export default class ContactLogService {
     };
   }
 
-  private toContactLogEntry(entry: CompanyContactLog): ContactLogEntry {
+  toContactLogEntry(entry: CompanyContactLog): ContactLogEntry {
     return {
       id: entry.id,
       createdAt: entry.createdAt,

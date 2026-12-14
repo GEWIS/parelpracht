@@ -212,7 +212,7 @@ export class UserController extends Controller {
   }
 
   /**
-   * Move all user's assignments to another user (contracts and invoices)
+   * Move all user's assignments to another user (contracts, invoices and open follow-ups)
    * @param req Express.js request object
    * @param id ID of the from-user
    * @param params parameters, namely ID of the to-user

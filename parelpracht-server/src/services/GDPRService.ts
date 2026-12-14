@@ -7,6 +7,7 @@ import { CompanyContactLog } from '../entity/CompanyContactLog';
 import BaseFile from '../entity/file/BaseFile';
 import BaseActivity from '../entity/activity/BaseActivity';
 import { Contract } from '../entity/Contract';
+import { FollowUp } from '../entity/FollowUp';
 import { ContractActivity } from '../entity/activity/ContractActivity';
 import { Product } from '../entity/Product';
 import { ProductInstanceActivity } from '../entity/activity/ProductInstanceActivity';
@@ -33,6 +34,15 @@ export type ContactLogGDPRResponse = Pick<
   CompanyContactLog,
   'createdAt' | 'updatedAt' | 'deletedAt' | 'contactDate' | 'type' | 'notes'
 >;
+
+export type FollowUpGDPRResponse = Pick<
+  FollowUp,
+  'createdAt' | 'updatedAt' | 'deletedAt' | 'date' | 'description' | 'completedAt'
+> & {
+  createdByYou: boolean;
+  assignedToYou: boolean;
+  completedByYou: boolean;
+};
 
 export type ProductGDPRResponse = Pick<Product, 'nameDutch' | 'nameEnglish'>;
 
@@ -64,6 +74,7 @@ export interface UserGDPRDumpResponse
   companies: (Pick<Company, 'name'> & {
     activities: ActivitiesGDPRResponse[];
     contactLog: ContactLogGDPRResponse[];
+    followUps: FollowUpGDPRResponse[];
     files: FileGDPRResponse[];
     contracts: ContractGDPRResponse[];
     invoices: InvoiceGDPRResponse[];
@@ -109,6 +120,20 @@ export default class GDPRService {
       contactDate: entry.contactDate,
       type: entry.type,
       notes: entry.notes,
+    };
+  }
+
+  private toFollowUpGDPRResponse(followUp: FollowUp, userId: number): FollowUpGDPRResponse {
+    return {
+      createdAt: followUp.createdAt,
+      updatedAt: followUp.updatedAt,
+      deletedAt: followUp.deletedAt,
+      date: followUp.date,
+      description: followUp.description,
+      completedAt: followUp.completedAt,
+      createdByYou: followUp.createdById === userId,
+      assignedToYou: followUp.assignedToId === userId,
+      completedByYou: followUp.completedById === userId,
     };
   }
 
@@ -163,6 +188,12 @@ export default class GDPRService {
       withDeleted: true,
     });
 
+    const followUps = await AppDataSource.getRepository(FollowUp).find({
+      where: [{ createdById: user.id }, { assignedToId: user.id }, { completedById: user.id }],
+      order: { date: 'ASC', createdAt: 'ASC', id: 'ASC' },
+      withDeleted: true,
+    });
+
     // Fetch all product instances this user has some activity on
     const productInstanceIds = ((activitiesMap.get(ProductInstanceActivity) || []) as ProductInstanceActivity[]).map(
       (a) => a.productInstanceId,
@@ -202,10 +233,11 @@ export default class GDPRService {
       withDeleted: true,
     });
 
-    // Fetch all companies where this user has some activity, contact log entry, file, contract or invoice
+    // Fetch all companies where this user has some activity, contact log entry, follow-up, file, contract or invoice
     const companyIds = ((activitiesMap.get(CompanyActivity) || []) as CompanyActivity[])
       .map((a) => a.companyId)
       .concat(contactLog.map((entry) => entry.companyId))
+      .concat(followUps.map((followUp) => followUp.companyId))
       .concat(...((filesMap.get(CompanyFile) || []) as CompanyFile[]).map((f) => f.companyId))
       .concat(...contracts.map((c) => c.companyId))
       .concat(...invoices.map((i) => i.companyId));
@@ -230,6 +262,9 @@ export default class GDPRService {
         contactLog: contactLog
           .filter((entry) => entry.companyId === company.id)
           .map((entry) => this.toContactLogGDPRResponse(entry)),
+        followUps: followUps
+          .filter((followUp) => followUp.companyId === company.id)
+          .map((followUp) => this.toFollowUpGDPRResponse(followUp, user.id)),
         files: ((filesMap.get(CompanyFile) || []) as CompanyFile[])
           .filter((a) => a.companyId === company.id)
           .map((f) => this.toFileGDPRResponse(f)),

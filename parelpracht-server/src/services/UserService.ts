@@ -15,6 +15,7 @@ import { ldapEnabled } from '../auth';
 import AppDataSource from '../database';
 import InvoiceService from './InvoiceService';
 import ContractService from './ContractService';
+import FollowUpService from './FollowUpService';
 import AuthService from './AuthService';
 
 export interface UserParams {
@@ -272,6 +273,7 @@ export default class UserService {
     await Promise.all([
       new ContractService().transferAssignments(fromUser, toUser),
       new InvoiceService().transferAssignments(fromUser, toUser),
+      new FollowUpService().transferAssignments(fromUser, toUser),
     ]);
   }
 }

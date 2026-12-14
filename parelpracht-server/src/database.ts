@@ -4,6 +4,7 @@ import { Company } from './entity/Company';
 import { CompanyContactLog } from './entity/CompanyContactLog';
 import { Contact } from './entity/Contact';
 import { Contract } from './entity/Contract';
+import { FollowUp } from './entity/FollowUp';
 import { IdentityApiKey } from './entity/IdentityApiKey';
 import { IdentityLDAP } from './entity/IdentityLDAP';
 import { IdentityLocal } from './entity/IdentityLocal';
@@ -49,6 +50,7 @@ const AppDataSource = new DataSource({
     CompanyContactLog,
     Contact,
     Contract,
+    FollowUp,
     IdentityApiKey,
     IdentityLDAP,
     IdentityLocal,
