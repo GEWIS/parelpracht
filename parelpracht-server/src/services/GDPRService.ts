@@ -3,6 +3,7 @@ import { User } from '../entity/User';
 import AppDataSource from '../database';
 import { CompanyActivity } from '../entity/activity/CompanyActivity';
 import { Company } from '../entity/Company';
+import { CompanyContactLog } from '../entity/CompanyContactLog';
 import BaseFile from '../entity/file/BaseFile';
 import BaseActivity from '../entity/activity/BaseActivity';
 import { Contract } from '../entity/Contract';
@@ -26,6 +27,11 @@ export type ActivitiesGDPRResponse = Pick<
 export type FileGDPRResponse = Pick<
   BaseFile,
   'createdAt' | 'updatedAt' | 'deletedAt' | 'name' | 'downloadName' | 'location'
+>;
+
+export type ContactLogGDPRResponse = Pick<
+  CompanyContactLog,
+  'createdAt' | 'updatedAt' | 'deletedAt' | 'contactDate' | 'type' | 'notes'
 >;
 
 export type ProductGDPRResponse = Pick<Product, 'nameDutch' | 'nameEnglish'>;
@@ -57,6 +63,7 @@ export interface UserGDPRDumpResponse
   > {
   companies: (Pick<Company, 'name'> & {
     activities: ActivitiesGDPRResponse[];
+    contactLog: ContactLogGDPRResponse[];
     files: FileGDPRResponse[];
     contracts: ContractGDPRResponse[];
     invoices: InvoiceGDPRResponse[];
@@ -91,6 +98,17 @@ export default class GDPRService {
       name: f.name,
       downloadName: f.downloadName,
       location: f.location,
+    };
+  }
+
+  private toContactLogGDPRResponse(entry: CompanyContactLog): ContactLogGDPRResponse {
+    return {
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
+      deletedAt: entry.deletedAt,
+      contactDate: entry.contactDate,
+      type: entry.type,
+      notes: entry.notes,
     };
   }
 
@@ -139,6 +157,12 @@ export default class GDPRService {
       }),
     );
 
+    const contactLog = await AppDataSource.getRepository(CompanyContactLog).find({
+      where: { createdById: user.id },
+      order: { contactDate: 'ASC', createdAt: 'ASC', id: 'ASC' },
+      withDeleted: true,
+    });
+
     // Fetch all product instances this user has some activity on
     const productInstanceIds = ((activitiesMap.get(ProductInstanceActivity) || []) as ProductInstanceActivity[]).map(
       (a) => a.productInstanceId,
@@ -178,9 +202,10 @@ export default class GDPRService {
       withDeleted: true,
     });
 
-    // Fetch all companies where this user has some activity, file, contract or invoice
+    // Fetch all companies where this user has some activity, contact log entry, file, contract or invoice
     const companyIds = ((activitiesMap.get(CompanyActivity) || []) as CompanyActivity[])
       .map((a) => a.companyId)
+      .concat(contactLog.map((entry) => entry.companyId))
       .concat(...((filesMap.get(CompanyFile) || []) as CompanyFile[]).map((f) => f.companyId))
       .concat(...contracts.map((c) => c.companyId))
       .concat(...invoices.map((i) => i.companyId));
@@ -202,6 +227,9 @@ export default class GDPRService {
         activities: ((activitiesMap.get(CompanyActivity) || []) as CompanyActivity[])
           .filter((a) => a.companyId === company.id)
           .map((a) => this.toActivitiesGDPRResponse(a)),
+        contactLog: contactLog
+          .filter((entry) => entry.companyId === company.id)
+          .map((entry) => this.toContactLogGDPRResponse(entry)),
         files: ((filesMap.get(CompanyFile) || []) as CompanyFile[])
           .filter((a) => a.companyId === company.id)
           .map((f) => this.toFileGDPRResponse(f)),

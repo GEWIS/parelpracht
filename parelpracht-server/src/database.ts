@@ -1,6 +1,7 @@
 import fs from 'fs';
 import { DataSource } from 'typeorm';
 import { Company } from './entity/Company';
+import { CompanyContactLog } from './entity/CompanyContactLog';
 import { Contact } from './entity/Contact';
 import { Contract } from './entity/Contract';
 import { IdentityApiKey } from './entity/IdentityApiKey';
@@ -45,6 +46,7 @@ const AppDataSource = new DataSource({
   logging: process.env.TYPEORM_LOGGING === 'true',
   entities: [
     Company,
+    CompanyContactLog,
     Contact,
     Contract,
     IdentityApiKey,
