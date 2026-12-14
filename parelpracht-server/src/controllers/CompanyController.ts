@@ -10,6 +10,7 @@ import CompanyService, {
   CompanySummary,
   ETCompanyListResponse,
 } from '../services/CompanyService';
+import ContactLogService, { ContactLogEntry, ContactLogParams } from '../services/ContactLogService';
 import ActivityService, { ActivityParams, FullActivityParams } from '../services/ActivityService';
 import BaseActivity from '../entity/activity/BaseActivity';
 import { CompanyActivity } from '../entity/activity/CompanyActivity';
@@ -20,6 +21,7 @@ import { CompanyStatus } from '../entity/enums/CompanyStatus';
 import { ActivityType } from '../entity/enums/ActivityType';
 import FileService, { FileParams } from '../services/FileService';
 import FileHelper from '../helpers/fileHelper';
+import { timeToYearDayTime } from '../helpers/timestamp';
 import BaseFile from '../entity/file/BaseFile';
 import { CompanyFile } from '../entity/file/CompanyFile';
 import StatisticsService, { ContractedProductsAnalysis } from '../services/StatisticsService';
@@ -51,6 +53,20 @@ export class CompanyController extends Controller {
           .isVAT('NL'),
         body('status').optional().isIn(Object.values(CompanyStatus)),
         body('endDate').optional({ checkFalsy: true }).isDate(),
+      ],
+      req,
+    );
+  }
+
+  private async validateContactLogParams(req: ExpressRequest): Promise<void> {
+    await validate(
+      [
+        body('contactDate')
+          .isDate({ format: 'YYYY-MM-DD', strictMode: true, delimiters: ['-'] })
+          .bail()
+          .custom((value: string) => value <= timeToYearDayTime(new Date()))
+          .withMessage('Contact date cannot be in the future'),
+        body('notes').trim().notEmpty(),
       ],
       req,
     );
@@ -309,5 +325,69 @@ export class CompanyController extends Controller {
   @Response<WrappedApiError>(401)
   public async deleteCompanyActivity(id: number, activityId: number): Promise<void> {
     return new ActivityService(new CompanyActivity()).deleteActivity(id, activityId);
+  }
+
+  /**
+   * getContactLog() - retrieve the contact log of a company, most recent contact first
+   * @param id ID of the company
+   */
+  @Get('{id}/contact-log')
+  @Security('local', ['GENERAL', 'ADMIN', 'AUDIT'])
+  @Response<WrappedApiError>(401)
+  public async getContactLog(id: number): Promise<ContactLogEntry[]> {
+    return new ContactLogService().getEntries(id);
+  }
+
+  /**
+   * Add an entry to the contact log of a company
+   * @param id ID of the company
+   * @param params Parameters to create this entry with
+   * @param req Express.js request object
+   */
+  @Post('{id}/contact-log')
+  @Security('local', ['GENERAL', 'ADMIN'])
+  @Response<WrappedApiError>(401)
+  public async addContactLogEntry(
+    id: number,
+    @Body() params: ContactLogParams,
+    @Request() req: ExpressRequest,
+  ): Promise<ContactLogEntry> {
+    await this.validateContactLogParams(req);
+    return new ContactLogService().createEntry(id, params, req.user as User);
+  }
+
+  /**
+   * Change an entry in the contact log. Only the author and admins can do this.
+   * @param id ID of the company
+   * @param entryId ID of the contact log entry
+   * @param params All parameters of the entry. The contact person is removed if it is left out
+   * @param req Express.js request object
+   */
+  @Put('{id}/contact-log/{entryId}')
+  @Security('local', ['GENERAL', 'ADMIN'])
+  @Response<WrappedApiError>(401)
+  @Response<WrappedApiError>(403)
+  public async updateContactLogEntry(
+    id: number,
+    entryId: number,
+    @Body() params: ContactLogParams,
+    @Request() req: ExpressRequest,
+  ): Promise<ContactLogEntry> {
+    await this.validateContactLogParams(req);
+    return new ContactLogService().updateEntry(id, entryId, params, req.user as User);
+  }
+
+  /**
+   * Delete an entry from the contact log. Only the author and admins can do this.
+   * @param id ID of the company
+   * @param entryId ID of the contact log entry
+   * @param req Express.js request object
+   */
+  @Delete('{id}/contact-log/{entryId}')
+  @Security('local', ['GENERAL', 'ADMIN'])
+  @Response<WrappedApiError>(401)
+  @Response<WrappedApiError>(403)
+  public async deleteContactLogEntry(id: number, entryId: number, @Request() req: ExpressRequest): Promise<void> {
+    return new ContactLogService().deleteEntry(id, entryId, req.user as User);
   }
 }
