@@ -1,15 +1,41 @@
 # Change log
 
-The current version of ParelPracht is **v1.5.0**, released on February 17th, 2025.
+The current version of ParelPracht is **v1.5.2**, released on December 7th, 2026.
 You can find the release notes below.
 
 ---
 
-## v1.5.0 (17-02-2025)
+## v1.5.2 (07-12-2026)
+
+### Bugfixes
+
+- Fix logging in hanging when the LDAP server is unreachable.
+- Fix the nightly LDAP sync crashing the server.
+
+## v1.5.1 (01-12-2026)
+
+### Bugfixes
+
+- Fix the main menu showing in black instead of the primary colour.
+- Fix the invoice list crashing.
+- Fix not being able to upload files.
+
+## v1.5.0 (01-12-2026)
 
 ### Added
 
 - New contact types for which the email property is not required.
+- Email address and VAT number of companies.
+- The version number in the footer now shows the latest release.
+- Experimental support for SQLite databases.
+- Option to enforce SSL for the database connection.
+
+### Bugfixes
+
+- Fix pagination not being applied correctly.
+- Fix an error when calling the /setup endpoint with an invalid token.
+- Fix a typo in the default contract.
+- Fix files not being found in Docker images.
 
 ## v1.4.0 (12-01-2025)
 

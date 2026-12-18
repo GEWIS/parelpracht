@@ -1,11 +1,10 @@
-import { Modal, Segment } from 'semantic-ui-react';
+import { Modal } from 'semantic-ui-react';
 import { marked } from 'marked';
-import { useEffect, useState } from 'react';
-import releaseNotes from '../changelog.md';
+import releaseNotes from '../changelog.md?raw';
+
+const changeLog = marked.parse(releaseNotes, { async: false });
 
 function VersionModal() {
-  const [changeLog, setChangeLog] = useState('');
-
   const getVersion = () => {
     const { shortHash, lastTag, lastCommitTags } = __LAST_COMMIT_INFO;
     if (lastCommitTags && lastCommitTags.length > 0) {
@@ -14,18 +13,9 @@ function VersionModal() {
     return `${lastTag}-dev-${shortHash}`;
   };
 
-  useEffect(() => {
-    const fillLog = async () => {
-      const rawLog = await fetch(releaseNotes as string);
-      const c = await marked(await rawLog.text());
-      setChangeLog(c);
-    };
-    fillLog().catch(console.error);
-  }, []);
-
   return (
     <Modal trigger={<span style={{ cursor: 'pointer' }}>ParelPracht {getVersion()}</span>} closeIcon>
-      <Segment style={{ marginTop: '0' }} dangerouslySetInnerHTML={{ __html: changeLog }} />
+      <Modal.Content scrolling style={{ maxHeight: '80vh' }} dangerouslySetInnerHTML={{ __html: changeLog }} />
     </Modal>
   );
 }
