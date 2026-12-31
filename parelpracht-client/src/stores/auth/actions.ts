@@ -4,6 +4,7 @@ import { AuthStatus, Gender, User } from '../../clients/server.generated';
 // Action types
 export enum AuthActionType {
   FetchStatus = 'Auth/FetchStatus',
+  StartupFailed = 'Auth/StartupFailed',
   SetStatus = 'Auth/SetStatus',
 
   FetchProfile = 'Auth/FetchProfile',
@@ -27,6 +28,7 @@ export enum AuthActionType {
 }
 
 export type AuthFetchStatus = Action<AuthActionType.FetchStatus>;
+export type AuthStartupFailed = Action<AuthActionType.StartupFailed>;
 export type AuthSetStatus = Action<AuthActionType.SetStatus> & {
   status: AuthStatus;
 };

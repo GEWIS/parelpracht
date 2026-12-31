@@ -18,10 +18,15 @@ import {
   AuthSetProfile,
   AuthSetStatus,
   AuthSetup,
+  AuthStartupFailed,
 } from './actions';
 
 export function authFetchStatus(): AuthFetchStatus {
   return { type: AuthActionType.FetchStatus };
+}
+
+export function authStartupFailed(): AuthStartupFailed {
+  return { type: AuthActionType.StartupFailed };
 }
 
 export function authSetStatus(status: AuthStatus): AuthSetStatus {

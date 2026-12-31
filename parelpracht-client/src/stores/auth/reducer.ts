@@ -26,6 +26,11 @@ export default function authReducer(state: AuthState = initialState, action: Aut
         ...state,
         status: ResourceStatus.FETCHING,
       };
+    case AuthActionType.StartupFailed:
+      return {
+        ...state,
+        status: ResourceStatus.ERROR,
+      };
     case AuthActionType.SetStatus:
       return {
         ...state,

@@ -500,6 +500,8 @@
       "newInvoice": "Nieuwe Factuur"
     },
     "loading": "Login informatie controleren...",
+    "startupFailed": "De inloggegevens konden niet van de server worden opgehaald.",
+    "retry": "Opnieuw proberen",
     "login": {
       "email": "Emailadres",
       "forgotPassword": "Wachtwoord vergeten",

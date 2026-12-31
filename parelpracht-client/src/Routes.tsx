@@ -1,5 +1,5 @@
 import { Navigate as Redirect, useRoutes, Outlet } from 'react-router-dom';
-import { Container, Dimmer, Header, Loader } from 'semantic-ui-react';
+import { Button, Container, Dimmer, Header, Loader } from 'semantic-ui-react';
 import { connect } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import ProductsPage from './pages/ProductsPage';
@@ -429,6 +429,19 @@ function Routes(props: Props) {
       </Dimmer>
     </Container>
   );
+
+  if (props.status === ResourceStatus.ERROR) {
+    return (
+      <Dimmer active page inverted>
+        <Header as="h2" role="alert">
+          {t('pages.startupFailed')}
+        </Header>
+        <Button primary onClick={() => window.location.reload()}>
+          {t('pages.retry')}
+        </Button>
+      </Dimmer>
+    );
+  }
 
   if (props.status !== ResourceStatus.FETCHED || props.authStatus === undefined) {
     return loader;

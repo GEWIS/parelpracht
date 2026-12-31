@@ -502,6 +502,8 @@
       "newInvoice": "New Invoice"
     },
     "loading": "Checking login information...",
+    "startupFailed": "Could not load login information from the server.",
+    "retry": "Try again",
     "login": {
       "email": "Email address",
       "forgotPassword": "Forgot password",
