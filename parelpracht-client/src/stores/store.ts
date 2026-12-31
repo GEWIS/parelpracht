@@ -1,7 +1,7 @@
 import { combineReducers } from 'redux';
 import { BrowserHistory, createBrowserHistory } from 'history';
 import createSagaMiddleware from 'redux-saga';
-import { all, fork } from 'redux-saga/effects';
+import { all, fork, put } from 'redux-saga/effects';
 import { createRouterReducer, createRouterMiddleware } from '@lagunovsky/redux-react-router';
 
 import { configureStore } from '@reduxjs/toolkit';
@@ -10,6 +10,7 @@ import alertsReducer from './alerts/reducer';
 import generalReducer from './general/reducer';
 
 import authSagas, { fetchAuthStatus } from './auth/sagas';
+import { authStartupFailed } from './auth/actionCreators';
 import alertsSagas from './alerts/sagas';
 import generalSagas, { fetchGeneralPublicInfo } from './general/sagas';
 import productSagas from './product/sagas';
@@ -58,13 +59,17 @@ const createRootReducer = (historyObject: BrowserHistory) =>
     router: createRouterReducer(historyObject),
   });
 
+function* initializeSession() {
+  try {
+    yield fetchGeneralPublicInfo();
+    yield fetchAuthStatus();
+  } catch {
+    yield put(authStartupFailed());
+  }
+}
+
 function* rootSaga() {
-  // Fetch general information
-  yield fetchGeneralPublicInfo();
-
-  // Check authentication status at start
-  yield fork(fetchAuthStatus);
-
+  yield fork(initializeSession);
   // Watch sagas
   yield all(watchSagas.map((saga) => saga()));
 }
